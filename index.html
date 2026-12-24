@@ -122,31 +122,37 @@
         </fieldset>
         <div class="sheet">
           <label>Dear <input type="text" name="recipient" aria-label="Recipient" maxlength="28" placeholder="someone"></label>
-          <textarea aria-label="Your message" name="note" maxlength="480" required rows="5" placeholder="I wanted to tell you…"></textarea>
+          <div class="message-field">
+            <textarea aria-label="Your message" name="note" maxlength="480" required rows="5" placeholder="I wanted to tell you…" aria-describedby="remaining"></textarea>
+            <span id="remaining"></span>
+          </div>
           <label>From <input type="text" name="sender" aria-label="Your name" maxlength="28" placeholder="your name" required></label>
         </div>
         <div class="actions">
           <button class="outlined" id="preview" value="preview">Preview letter</button>
-          <button class="primary" id="seal" value="seal"><svg class="icon"><use href="#link"/></svg>Create link</button>
+          <button class="primary" id="seal" value="seal"><svg class="icon"><use href="#link"/></svg><span>Create link</span></button>
         </div>
-        <p class="note" id="sendNote">Moonmail opens at night when the moon is up.</p>
-        <p class="note">Share a 30-day link with someone you trust.</p>
-        <p id="sendError" role="alert" hidden></p>
+        <div class="send-notes">
+          <p class="note" id="sendNote">Moonmail opens at night when the moon is up.</p>
+          <p class="note">Share a 30-day link with someone you trust.</p>
+          <p class="note" id="sendError" role="alert" hidden></p>
+        </div>
         <button type="button" class="under" id="cancel">Back</button>
       </form>
+      <p class="sr" id="sendStatus" role="status"></p>
     </section>
 
     <section id="sharing" class="scene" hidden aria-labelledby="shareTitle">
       <h1 id="shareTitle" tabindex="-1">Sealed <em>for you.</em></h1>
       <img id="sentEnvelope" src="/assets/moon.webp" width="1200" height="800" alt="">
       <p id="shareHint"></p>
-      <input id="url" aria-label="Letter link" readonly>
+      <textarea id="url" aria-label="Letter link" rows="2" readonly></textarea>
       <div class="actions">
-        <button class="outlined" id="copy"><svg class="icon"><use href="#link"/></svg>Copy link</button>
+        <button class="outlined" id="copy"><svg class="icon"><use href="#link"/></svg><span>Copy link</span></button>
         <button class="primary" id="share">Share letter</button>
       </div>
-      <p class="note" id="expiry"></p>
       <p id="copied" role="status"></p>
+      <p class="note" id="expiry"></p>
       <button class="under" id="another">Write another letter</button>
     </section>
   </main>

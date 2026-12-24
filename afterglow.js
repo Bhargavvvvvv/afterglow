@@ -88,6 +88,7 @@ function illuminate(value) {
     $("readActions").hidden = false;
     nameLight();
     $("readTitle").focus({preventScroll:true});
+    window.scrollTo(0,0);
   }
 }
 
@@ -100,7 +101,7 @@ function writeInk(content) {
   const height = paper.offsetHeight;
   $("salutation").textContent = content.recipient === "you" ? "Hey you," : "Dear " + content.recipient + ",";
   $("bodyText").textContent = content.note;
-  $("signature").textContent = "— " + letter.sender;
+  $("signature").textContent = "—\u00a0" + letter.sender;
   // We don't know the length before the sky check. Ease the blank page
   // to a longer letter's actual height before the first lines darken.
   if (height && !reducedMotion.matches && paper.offsetHeight > height) {
@@ -240,6 +241,7 @@ function compose() {
   reset();
   if (preview) writer.elements.light.value = letter.light;
   setLight();
+  countNote();
   $("sendError").hidden = true;
   show($("writing"), "writeTitle");
 }
@@ -302,9 +304,16 @@ function setLight() {
   document.body.classList.toggle("day", light === "sun");
   $("sendNote").textContent = hint(light);
 }
+function countNote() {
+  const note = writer.elements.note;
+  const left = note.maxLength - note.value.length;
+  $("remaining").textContent = left > 60 ? "" : left === 0 ? "Letter full" :
+    left + (left === 1 ? " character left" : " characters left");
+}
 writer.onchange = setLight;
 writer.oninput = event => {
   event.target.setCustomValidity("");
+  if (event.target === writer.elements.note) countNote();
   $("sendError").hidden = true;
 };
 
@@ -321,9 +330,12 @@ writer.onsubmit = async event => {
   }
   data.recipient ||= "you";
   if (event.submitter !== $("seal")) return showEnvelope(data);
+  if (writer.inert) return;
+  $("sendError").hidden = true;
   writer.inert = true;
   $("home").disabled = true;
-  $("sendNote").textContent = "Sealing your letter…";
+  $("sendStatus").textContent = "Sealing your letter…";
+  $("seal").querySelector("span").textContent = "Sealing…";
   try {
     const result = await api("create",data);
     $("url").value = location.origin + "/l/" + result.token;
@@ -332,8 +344,10 @@ writer.onsubmit = async event => {
     $("sentEnvelope").src = "/assets/" + data.light + ".webp";
     $("shareHint").textContent = hint(data.light) + " Share this link with someone you trust.";
     $("copied").textContent = "";
+    $("copy").querySelector("span").textContent = "Copy link";
     $("expiry").textContent = "Expires " + new Date(result.expires).toLocaleDateString(undefined,{dateStyle:"medium"});
     $("share").hidden = !navigator.share;
+    $("copy").className = $("share").hidden ? "primary" : "outlined";
     writer.reset();
     preview = false;
     show($("sharing"), "shareTitle");
@@ -344,17 +358,31 @@ writer.onsubmit = async event => {
   } finally {
     writer.inert = false;
     $("home").disabled = false;
-    $("sendNote").textContent = hint(data.light);
+    $("sendStatus").textContent = "";
+    $("seal").querySelector("span").textContent = "Create link";
+    if (!$("sendError").hidden) {
+      $("sendStatus").textContent = $("sendError").textContent;
+      $("seal").focus();
+      $("sendError").scrollIntoView({block:"nearest"});
+    }
   }
 };
 
 $("url").onclick = () => $("url").select();
 $("copy").onclick = async () => {
+  const url = $("url").value;
   try {
-    await navigator.clipboard.writeText($("url").value);
+    await navigator.clipboard.writeText(url);
+    if ($("url").value !== url) return;
+    $("copy").querySelector("span").textContent = "Copied";
+    $("copied").className = "sr";
     $("copied").textContent = "Link copied. It’s ready to send.";
   } catch {
+    if ($("url").value !== url) return;
+    $("copy").querySelector("span").textContent = "Copy link";
+    $("url").focus();
     $("url").select();
+    $("copied").className = "";
     $("copied").textContent = "Select the link above and copy it.";
   }
 };
@@ -362,7 +390,10 @@ $("share").onclick = async () => {
   try {
     await navigator.share({title:"A letter for you", url:$("url").value});
   } catch (error) {
-    if (error.name !== "AbortError") $("copied").textContent = "Copy the link to share it instead.";
+    if (error.name !== "AbortError") {
+      $("copied").className = "";
+      $("copied").textContent = "Copy the link to share it instead.";
+    }
   }
 };
 $("another").onclick = () => {

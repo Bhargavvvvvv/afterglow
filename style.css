@@ -6,6 +6,7 @@
 :root {
   --ink:#24213f;
   --paper:#fffbf2;
+  --focus:#684281;
   --title:Instrument, 'Times New Roman', serif;
   --hand:Caveat, cursive;
   --ease:cubic-bezier(.16,1,.3,1);
@@ -22,7 +23,7 @@ body, h1, h2, p, fieldset {margin:0}
 button,input,textarea {font:inherit;color:inherit;caret-color:#915e81}
 button {border:0;background:none;cursor:pointer;padding:0;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:10px;font-size:15px;transition:background .25s,transform .3s var(--ease),box-shadow .3s}
 button:active {transform:scale(.97)}
-:focus-visible, input[type=radio]:focus-visible + svg {outline:3px solid #684281;outline-offset:5px;border-radius:4px}
+:focus-visible, fieldset label:has(input:focus-visible) {outline:3px solid var(--focus);outline-offset:4px}
 h1:focus{outline:none}
 .sr,input[type=radio] {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .icon {width:1.28em;height:1.28em;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -64,9 +65,11 @@ nav,.actions {display:flex;align-items:center;gap:clamp(24px,2.4vw,48px)}
 .outlined {border:1px solid #2924499c;min-height:45px}
 .outlined:hover{background:#ffffff4a}
 .primary {background:var(--ink);color:#fffaf6;font-size:16px;min-height:54px;padding:0 32px;gap:12px;box-shadow:0 7px 15px #39335e20}
-.primary:hover {background:#393454;box-shadow:0 10px 24px #39335e35;transform:translateY(-2px)}
+@media(hover:hover) {
+  .primary:hover {background:#393454;box-shadow:0 10px 24px #39335e35;transform:translateY(-2px)}
+}
 .primary:active {transform:translateY(1px)}
-main {text-align:center;min-height:calc(100svh - var(--nav));display:grid;place-items:center}
+main {text-align:center;min-height:calc(100svh - var(--nav));display:grid;grid-template-columns:minmax(0,1fr);place-items:center}
 #arrival {display:flex;flex-direction:column;align-items:center;padding:16px 0 calc(var(--nav) * .8);width:100%}
 h1,h2 {font:400 clamp(68px,min(7.7vw,11.3svh),106px)/1.07 var(--title);letter-spacing:-.03em;text-wrap:balance}
 h1 em {font-weight:400;letter-spacing:-.025em}
@@ -89,44 +92,60 @@ h1 em {font-weight:400;letter-spacing:-.025em}
 .scene h1, h2 {font-size:clamp(52px,min(6vw,8svh),76px)}
 .sheet,dialog {background:var(--paper);color:#302944;box-shadow:0 4px 5px #44294a19,0 20px 46px #33194729}
 .sheet {text-align:left;position:relative;font:450 27px/1.26 var(--hand);padding:clamp(24px,3.5vw,48px);border-radius:3px}
-#paper {overflow:hidden;--progress:0%;margin:30px 0;isolation:isolate;touch-action:pan-y;cursor:ew-resize}
+#paper {overflow:hidden;--progress:0%;margin:30px 0;isolation:isolate;touch-action:pan-y pinch-zoom;cursor:ew-resize}
+/* Keep the slider within reach until the full letter is revealed. */
+#reading:not(.done) #paper {
+  max-height:max(210px,calc(100svh - var(--nav) - 330px));
+  grid-template-rows:auto minmax(0,1fr);
+}
 #reading.done #paper {cursor:auto}
 #paper::before {content:"";position:absolute;inset:0;background:#e1e2fb;z-index:-1;transition:opacity 1s}
 .day #paper::before {background:#ffdfc8}
 #reading.done #paper::before {opacity:0}
-.words {mask-image:linear-gradient(90deg,black calc(var(--progress) - 5%), transparent var(--progress));overflow-wrap:anywhere}
+.words {overflow-wrap:anywhere}
+#reading:not(.done) .words {
+  min-height:0;overflow:hidden;
+  mask-image:linear-gradient(90deg,black calc(var(--progress) - 5%),transparent var(--progress)),
+    linear-gradient(black calc(100% - 18px),transparent);
+  mask-composite:intersect;
+}
 .words p+p {margin-top:18px}
 #signature {text-align:right}
 .ray {position:absolute;top:-30%;bottom:-30%;pointer-events:none;width:50%;left:var(--progress);transform:translateX(-50%) rotate(9deg);background:linear-gradient(90deg,transparent,#fffde8cb,transparent);mix-blend-mode:soft-light}
 .done .ray {display:none}
-.done .words {mask-image:none;animation:arrive .45s var(--ease)}
+.done .words {animation:arrive .45s var(--ease)}
 #lightControls label {font-size:16px}
 .track {position:relative;width:min(315px,86%);height:44px;margin:12px auto}
-#beam {cursor:ew-resize;appearance:none;width:100%;height:100%;background:transparent;margin:0}
-#beam::-webkit-slider-runnable-track {height:3px;background:#64537077;border-radius:8px}
-#beam::-moz-range-track {height:3px;background:#64537077}
+#beam {cursor:ew-resize;appearance:none;width:100%;height:100%;background:transparent;margin:0;border-radius:44px}
+#beam::-webkit-slider-runnable-track {height:3px;background:#514264ad;border-radius:8px}
+#beam::-moz-range-track {height:3px;background:#514264ad}
 #beam::-webkit-slider-thumb {appearance:none;width:42px;height:42px;margin-top:-20px}
 #beam::-moz-range-thumb {opacity:0;width:42px;height:42px}
 .knob {display:grid;place-items:center;background:var(--ink);color:white;position:absolute;top:1px;left:0;width:42px;height:42px;pointer-events:none;border-radius:50%}
 .under {font-size:14px;text-decoration:underline;text-underline-offset:4px}
-.actions {justify-content:center;gap:15px}
+.actions {justify-content:center;gap:15px;flex-wrap:wrap}
 .actions .outlined {min-height:54px}
 fieldset {border:0;display:flex;justify-content:center;gap:10px;padding:20px 0}
-fieldset label {display:flex;align-items:center;gap:8px;padding:12px 19px;border-radius:40px;background:#ffffff55;cursor:pointer}
+fieldset label {display:flex;align-items:center;gap:8px;padding:12px 19px;min-height:44px;border-radius:40px;background:#ffffff66;cursor:pointer}
+fieldset label:hover {background:#ffffff9c}
 fieldset label:has(input:checked) {background:var(--ink);color:white}
 #writer .sheet {padding-block:26px;margin-bottom:26px}
-.sheet label {display:flex;gap:.45em}
-textarea, input[type=text] {border:none;background:none;outline:none;width:100%;min-width:0;padding:0;border-bottom:1px dashed #80758e78;border-radius:0}
-textarea {display:block;margin:16px 0;resize:vertical;min-height:94px}
-textarea:focus-visible,input[type=text]:focus-visible {border-color:#73578a;outline:1px solid #73578a66;outline-offset:3px}
+.sheet label {display:flex;align-items:baseline;gap:.45em}
+#writer textarea, input[type=text] {border:none;background:none;outline:none;width:100%;min-width:0;padding:0;border-bottom:1px dashed #8a7994;border-radius:0}
+.message-field {position:relative;margin:16px 0 22px}
+#remaining {position:absolute;right:0;top:calc(100% + 4px);color:var(--focus);font:500 13px/1.2 DM,sans-serif;font-variant-numeric:tabular-nums}
+#writer textarea {display:block;resize:vertical;min-height:94px}
+#writer textarea:focus,input[type=text]:focus {border-bottom:1px solid var(--focus);box-shadow:0 1px var(--focus)}
 ::placeholder{opacity:1;color:#756882}
 .note {font-size:14px;margin-top:16px}
-dialog {position:fixed;padding:40px 32px;width:min(440px,90vw);border:0;border-radius:16px;text-align:center}
-dialog::backdrop {background:#1b123651}
+dialog {position:fixed;padding:32px;overscroll-behavior:contain;width:min(470px,90vw);border:0;border-radius:16px;text-align:center}
+dialog::backdrop {background:#1b123678}
 dialog h2 {font-size:45px;margin:10px 0 20px}
-dialog p {line-height:1.6;margin:14px 0;font-weight:400}
+dialog p {line-height:1.5;margin:14px 0;font-weight:400;text-align:left;text-wrap:pretty}
+dialog .note {color:#514264;border-top:1px solid #51426438;padding-top:14px}
 dialog .primary {margin-top:10px}
-.close {width:44px;position:absolute;top:8px;right:8px}
+.close {width:44px;position:absolute;top:10px;right:10px;border-radius:50%}
+.close:hover {background:#51426412}
 @keyframes arrive {from {opacity:0;transform:translateY(15px)}}
 @media (max-aspect-ratio: 1/1){
   .sky {background-size:140% 100%}
@@ -139,10 +158,13 @@ dialog .primary {margin-top:10px}
   nav {gap:8px}
   .brand {font-size:30px;gap:6px}
   .brand img {width:33px}
-  #about {width:36px;font-size:17px}
+  #about {width:44px;font-size:17px}
   #about span {display:none}
   #about svg {display:block}
-  #write {font-size:14px;min-height:41px;padding:0 15px;gap:6px}
+  #write {font-size:14px;min-height:44px;padding:0 15px;gap:6px}
+  dialog {padding:24px}
+  dialog h2 {font-size:40px;margin:6px 0 16px}
+  dialog p {font-size:15px;margin:12px 0}
   #arrival {padding:30px 0 76px}
   h1 {font-size:clamp(52px,15.7vw,78px)}
   .byline {margin-top:10px;font-size:28px}
@@ -155,8 +177,10 @@ dialog .primary {margin-top:10px}
 }
 @media(max-width:370px) {
   #write svg {display:none}
+  #write {padding-inline:10px}
+  nav {gap:4px}
   .brand {font-size:26px}
-  .actions button {padding:0 14px}
+  .actions button {padding:0 14px;gap:7px;font-size:14px}
 }
 @media (max-height:690px) {
   :root {--nav:64px}
@@ -171,7 +195,7 @@ dialog .primary {margin-top:10px}
 
 /* A little piece of the sky on the inside of the letter. */
 #paper {display:grid;grid-template-columns:minmax(0,1fr);--inset:clamp(24px,3.5vw,44px);padding:var(--inset);--salute:64px;background:#fff9ee}
-#salutation {min-height:var(--salute);display:flex;align-items:center;margin-bottom:16px;max-width:70%;font-size:1.13em;overflow-wrap:anywhere;line-height:1}
+#salutation {min-height:var(--salute);display:flex;align-items:center;margin-bottom:16px;max-width:calc(100% - 96px);font-size:1.13em;overflow-wrap:anywhere;line-height:1}
 .words {grid-row:2;grid-column:1}
 .words p {white-space:pre-wrap;overflow-wrap:anywhere}
 .postage {position:absolute;top:calc(var(--inset) - 5px);right:var(--inset);width:53px;height:68px;display:grid;place-items:center;transform:rotate(7deg);color:#fffde3}
@@ -192,7 +216,7 @@ dialog .primary {margin-top:10px}
   body:has(.scene:not([hidden],#writing)) .orb {display:none}
   body:has(#writing:not([hidden])) .orb {top:max(13svh,var(--nav));right:6%;width:clamp(32px,10vw,44px)}
   #stars svg:nth-child(3n+1) {display:none}
-  #salutation {font-size:1.05em;max-width:74%}
+  #salutation {font-size:1.05em;max-width:calc(100% - 78px)}
 }
 @media (max-width:800px) and (max-height:730px) {
   .orb {top:11.5%;width:30px}
@@ -204,14 +228,27 @@ body:has(#reading:not([hidden])) .orb {opacity:.55}
 /* Sharing and finding a real letter */
 .access, #finder p, #sharing p, #writer .note {text-wrap:pretty;line-height:1.5}
 .access {max-width:330px;margin:12px 20px 0}
+.send-notes {margin-top:16px;min-height:calc(3em + 3px);font-size:14px}
+#writer .note {margin:0;color:#362a40}
 #writer .note + .note {margin-top:3px}
-#writer .note {color:#42324a}
-#sendError {margin:10px auto 0;max-width:36ch;color:#73273d}
+.send-notes:has(#sendError:not([hidden])) p:not(#sendError) {display:none}
+#writer #sendError {margin:0 auto;max-width:40ch;color:#502033;font-weight:650;scroll-margin:20px}
+#seal span {min-width:5.2em}
+#writer[inert] #seal {background:#44385a;box-shadow:none;transform:none}
+#writer[inert] #preview {opacity:.65}
 #shareTitle {overflow-wrap:anywhere;line-height:1.15}
 #sentEnvelope {display:block;width:min(64vw,39svh,340px);height:auto;margin:22px auto 30px;transform:rotate(-5deg);filter:drop-shadow(0 13px 15px #33194740)}
 #shareHint {max-width:37ch;margin:auto}
-#url {display:block;width:min(100%,420px);text-align:center;min-height:48px;color:var(--ink);border:1px solid #49375085;background:#fff9eedb;border-radius:4px;padding:0 12px;font-size:16px;margin:20px auto}
-#copied {font-size:14px}
+#url {
+  display:block;width:min(100%,420px);resize:none;field-sizing:content;min-height:48px;
+  color:var(--ink);border:1px solid #49375085;background:#fff9eedb;border-radius:4px;
+  text-align:center;line-height:1.4;padding:12px;font-size:16px;margin:20px auto;
+  overflow-wrap:anywhere;text-wrap:balance;
+}
+#copy {min-width:132px}
+#copy span {min-width:4.5em}
+#copied:not(.sr,:empty) {font-size:14px;margin-top:12px}
+#expiry {font-variant-numeric:tabular-nums}
 #finder {display:flex;flex-direction:column;align-items:center}
 #finder p {max-width:35ch;text-wrap:balance}
 #loadMessage {margin:20px auto}
@@ -246,6 +283,20 @@ body:has(#reading:not([hidden])) .orb {opacity:.55}
   #writer .actions button {padding:0 15px;gap:7px;font-size:15px}
   #writer .sheet {margin-bottom:20px}
   #arrival:has(.access:not([hidden])) {padding-bottom:32px}
+}
+@media (max-width:640px) and (max-height:720px) {
+  /* Soften the dark shoreline behind instructions on short phones. */
+  body:has(.scene:not([hidden]),#access:not([hidden])) .sky::after {
+    content:"";position:absolute;inset:78% 0 0;
+    background:linear-gradient(transparent,#ffe7dac4);
+  }
+  #arrival:has(.access:not([hidden])) #envelope {width:min(74vw,44svh);margin:24px 0 28px}
+  #writer fieldset {padding-block:14px}
+  #writer .sheet {padding-block:20px;margin-bottom:16px}
+  #writer textarea {height:5.1em}
+  #sentEnvelope {width:min(56vw,30svh);margin:16px auto 20px}
+  #url {margin:14px auto}
+  #reading.shared #paper {min-height:clamp(170px,32svh,230px)}
 }
 @media(max-width:350px) {
   #writer .actions button {padding:0 12px;font-size:14px}
