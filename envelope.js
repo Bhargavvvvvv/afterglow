@@ -3,10 +3,21 @@
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const pocketImage = new Image();
 
-function preparePocket(light) {
-  pocketImage.src = "/assets/" + light + "-pocket.webp";
+function prepareEnvelope(light) {
+  const image = document.getElementById("stationery");
+  const base = "/assets/" + light;
+  if (image.getAttribute("src") !== base + ".webp") image.src = base + ".webp";
+  if (pocketImage.getAttribute("src") !== base + "-pocket.webp") pocketImage.src = base + "-pocket.webp";
+  return [image, pocketImage];
 }
-preparePocket("moon");
+
+// Keep the finding screen while the artwork arrives on a cold shared link.
+// A slow or missing image must never prevent access to the letter.
+async function waitForEnvelope(light) {
+  const images = prepareEnvelope(light);
+  const ready = Promise.allSettled(images.map(image => image.decode?.()));
+  await Promise.race([ready, new Promise(resolve => setTimeout(resolve, 1500))]);
+}
 
 function unfoldLetter(finish, closing = false) {
   const arrival = document.getElementById("arrival");
@@ -15,7 +26,8 @@ function unfoldLetter(finish, closing = false) {
   const envelope = document.getElementById("envelope");
   const header = document.querySelector("header");
 
-  if (reducedMotion.matches || !envelope.animate || !pocketImage.naturalWidth) {
+  if (reducedMotion.matches || !envelope.animate || !pocketImage.naturalWidth ||
+      !document.getElementById("stationery").naturalWidth) {
     finish();
     return;
   }

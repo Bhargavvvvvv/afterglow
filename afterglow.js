@@ -62,8 +62,7 @@ function showEnvelope(next) {
   preview = letter !== received && letter !== sample;
   document.body.classList.toggle("day", letter.light === "sun");
   $("by").textContent = letter.sender;
-  $("stationery").src = "/assets/" + letter.light + ".webp";
-  preparePocket(letter.light);
+  prepareEnvelope(letter.light);
   $("deliveryText").textContent = (preview ? "Preview by " : letter === sample ? "Sample by " : "Sent by ") + letter.light + "light";
   for (const id of ["lightIcon", "knobIcon","skySymbol"]) $(id).setAttribute("href", "#" + letter.light);
   $("access").hidden = letter !== received;
@@ -228,6 +227,7 @@ async function loadLetter() {
   show($("finder"),"findTitle");
   try {
     received = await api("envelope",{token});
+    await waitForEnvelope(received.light);
     if (!$("finder").hidden) showEnvelope(received);
   } catch (e) {
     if ($("finder").hidden) return;
