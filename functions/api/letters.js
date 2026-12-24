@@ -1,4 +1,4 @@
-import { skyAt, aligned, nextWindow } from "../../server/sky.js";
+import { skyAt, aligned, nextWindow, welcomeSky } from "../../server/sky.js";
 
 const utf8 = new TextEncoder();
 const digest = async text => new Uint8Array(await crypto.subtle.digest("SHA-256", utf8.encode(text)));
@@ -79,7 +79,11 @@ async function handle(request, db) {
   try { input = JSON.parse(raw); } catch { return invalid(); }
   if (!input || typeof input !== "object") return invalid();
   const {action, token, lat, lng, direction} = input;
-  // The sample and unsent drafts only need sky coordinates, never a stored letter.
+  // Neither route can retrieve a personal letter. Drafts keep their chosen light.
+  if (action === "welcome") {
+    if (!validLocation(lat,lng)) return invalid();
+    return reply({...welcomeSky(lat,lng,Date.now()), validFor:60_000});
+  }
   if (action === "preview") {
     if (!["sun","moon"].includes(input.light) || !validLocation(lat,lng)) return invalid();
     return reply(currentSky(input.light,lat,lng));

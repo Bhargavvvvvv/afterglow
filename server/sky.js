@@ -1,6 +1,19 @@
 import { getPosition, getMoonPosition } from "suncalc";
 import { tolerance, separation } from "../direction.js";
 
+// Only Bhargav's homepage letter follows the reader's sky. When the moon
+// has set, keep its true bearing but aim at the horizon instead of the ground.
+export function welcomeSky(lat, lng, time) {
+  const date = new Date(time);
+  const sun = getPosition(date, lat, lng);
+  if (sun.altitude >= 0) return { light:"sun", target:sun };
+  const {altitude, azimuth} = getMoonPosition(date, lat, lng);
+  return {
+    light:"moon", horizon:altitude < 0,
+    target:{azimuth, altitude:Math.max(0,altitude)}
+  };
+}
+
 export function skyAt(light, lat, lng, time) {
   const date = new Date(time);
   const sun = getPosition(date, lat, lng);

@@ -9,13 +9,14 @@ if (location.protocol === "https:" || location.protocol === "http:") {
 }
 
 const $ = id => document.getElementById(id);
-const sample = {
-  sender: "Mira",
+const hour = new Date().getHours();
+const welcome = {
+  sender: "Bhargav",
   recipient: "you",
-  note: "The moon followed me all the way home tonight. I kept thinking how you’d have stopped halfway down the street to take a blurry photo of it.\n\nI miss walking slowly with you.",
-  light: "moon"
+  note: "I wondered if I could send a letter through the sky. And here you are, reading one.\n\nWho came to mind? Write them a letter and let the sun or the moon deliver it.",
+  light: document.body.dataset.light || (hour >= 6 && hour < 18 ? "sun" : "moon")
 };
-let letter = sample;
+let letter = welcome;
 const writer = $("writer");
 const reading = $("reading");
 const arrival = $("arrival");
@@ -26,6 +27,7 @@ const token = incoming ? location.pathname.slice(3).replace(/\/$/,"") : "";
 let received = null;
 let stopTracking;
 let preview = false;
+let choseLight = false;
 
 function show(screen, title) {
   for (const section of document.querySelectorAll("main > section")) {
@@ -42,6 +44,7 @@ function clearReading() {
   paper.removeAttribute("aria-hidden");
   reading.classList.remove("away","legible");
   paper.style.removeProperty("--ink");
+  $("reply").disabled = true;
   reflect(null);
   $("needle").style.removeProperty("transform");
   for (const id of ["salutation","bodyText","signature"]) $(id).textContent = "";
@@ -56,17 +59,19 @@ function reset() {
 function showEnvelope(next) {
   reset();
   letter = next;
-  preview = letter !== received && letter !== sample;
-  document.body.classList.toggle("day", letter.light === "sun");
+  preview = letter !== received && letter !== welcome;
   $("by").textContent = letter.sender;
-  prepareEnvelope(letter.light);
-  $("deliveryText").textContent = (preview ? "Preview by " : letter === sample ? "Sample by " : "Sent by ") + letter.light + "light";
-  for (const id of ["lightIcon","skySymbol"]) $(id).setAttribute("href", "#" + letter.light);
+  setStationery(letter.light);
   show(arrival, "greeting");
 }
 
-function nameLight() {
-  $("readTitle").innerHTML = letter.light === "sun" ? "Sun<em>mail</em>" : "Moon<em>mail</em>";
+function setStationery(light) {
+  document.body.classList.toggle("day", light === "sun");
+  prepareEnvelope(light);
+  $("deliveryText").textContent = (preview ? "Preview by " : "Sent by ") + light + "light";
+  for (const id of ["lightIcon","skySymbol"]) $(id).setAttribute("href", "#" + light);
+  paper.querySelector(".postage use").setAttribute("href","#" + light);
+  $("readTitle").innerHTML = light === "sun" ? "Sun<em>mail</em>" : "Moon<em>mail</em>";
 }
 
 let extend;
@@ -119,10 +124,16 @@ function ink(progress) {
   reading.classList.toggle("away",progress === 0);
   reading.classList.toggle("legible",progress === 1);
   paper.setAttribute("aria-hidden",String(progress < 1));
-  $("reply").disabled = progress < 1;
+  // Visitors can lower their phone to start writing after reading the welcome.
+  if (letter !== welcome || progress === 1) $("reply").disabled = progress < 1;
 }
 
 const view = {
+  changeLight(light) {
+    // Correct the first impression with the phone's location after permission.
+    welcome.light = light;
+    setStationery(light);
+  },
   problem(message,detail,missing) {
     if (missing) {
       received = null;
@@ -143,15 +154,17 @@ const view = {
 
 function startFinding(settled) {
   $("retry").hidden = true;
-  guide("Finding the " + letter.light + "…","Allow location and compass access on your phone.");
-  stopTracking = findLight(letter === received ? token : null,letter.light,view,settled);
+  guide(letter === welcome ? "Finding your light…" : "Finding the " + letter.light + "…",
+    "Allow location and compass access on your phone.");
+  stopTracking = findLight({
+    token:letter === received ? token : null, light:letter.light, welcome:letter === welcome
+  },view,settled);
 }
 
 function prepareSheet() {
   clearReading();
-  paper.querySelector(".postage use").setAttribute("href","#" + letter.light);
-  $("reply").querySelector("span").textContent = preview ? "Edit letter" : "Write back";
-  nameLight();
+  $("reply").querySelector("span").textContent = preview ? "Edit letter" :
+    letter === welcome ? "Write a letter" : "Write back";
   ink(0);
 }
 
@@ -197,6 +210,7 @@ async function loadLetter() {
 function compose() {
   reset();
   if (preview) writer.elements.light.value = letter.light;
+  else if (letter === welcome && !choseLight) writer.elements.light.value = welcome.light;
   setLight();
   countNote();
   $("sendError").hidden = true;
@@ -205,7 +219,7 @@ function compose() {
 
 function home() {
   if (incoming) location.assign("/");
-  else showEnvelope(sample);
+  else showEnvelope(welcome);
 }
 $("envelope").onclick = $("unseal").onclick = openLetter;
 $("about").onclick = () => $("guide").showModal();
@@ -236,7 +250,7 @@ $("reload").onclick = loadLetter;
 $("leave").onclick = home;
 $("write").onclick = compose;
 $("reply").onclick = () => {
-  if (!preview && !writer.elements.recipient.value) writer.elements.recipient.value = letter.sender;
+  if (letter === received && !writer.elements.recipient.value) writer.elements.recipient.value = letter.sender;
   compose();
 };
 function setLight() {
@@ -250,7 +264,12 @@ function countNote() {
   $("remaining").textContent = left > 60 ? "" : left === 0 ? "Letter full" :
     left + (left === 1 ? " character left" : " characters left");
 }
-writer.onchange = setLight;
+writer.onchange = event => {
+  if (event.target.name === "light") {
+    choseLight = true;
+    setLight();
+  }
+};
 writer.oninput = event => {
   event.target.setCustomValidity("");
   if (event.target === writer.elements.note) countNote();
@@ -289,6 +308,7 @@ writer.onsubmit = async event => {
     $("share").hidden = !navigator.share;
     $("copy").className = $("share").hidden ? "primary" : "outlined";
     writer.reset();
+    choseLight = false;
     preview = false;
     show($("sharing"), "shareTitle");
   } catch (e) {
@@ -337,12 +357,12 @@ $("share").onclick = async () => {
   }
 };
 $("another").onclick = () => {
-  letter = received || sample;
+  letter = received || welcome;
   $("url").value = "";
   compose();
 };
 if (incoming) loadLetter();
-else showEnvelope(sample);
+else showEnvelope(welcome);
 
 // Fixed positions keep stars clear of the type and controls on each visit.
 for (const [x,y,size] of [[11,19,10],[18,33,16],[19.4,31,5],[26,12,6],[33,27,9],[7,44,7],[64,9,10],[72,28,12],[76,15,7],[86,27,12],[87,29,5],[93,43,9],[24,54,10],[20,68,6],[75,62,7],[80,48,17],[77,74,6],[12,57,15],[53,12,6]]) {

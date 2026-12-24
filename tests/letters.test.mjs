@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
+import { getMoonPosition } from "suncalc";
 import { screenDirection, separation, lightOnScreen } from "../direction.js";
 import { skyAt, nextWindow, aligned } from "../server/sky.js";
 import { inkLevel } from "../delivery.js";
@@ -93,7 +94,33 @@ for (const light of ["sun","moon"]) test(light + " letter stays sealed until bot
   await send("open",{...ok,direction:sky.target},404);
 });
 
-test("samples and drafts use the same sky without reading or creating a letter", async t => {
+test("the welcome follows the sky and only it can use the moon's bearing below the horizon", async t => {
+  t.mock.timers.enable({apis:["Date"], now:date});
+  const {db,send} = mailbox();
+  for (const [location,light] of [[day,"sun"],[night,"moon"]]) {
+    const welcome = await send("welcome",{...location,light:"ignored"});
+    assert.equal(welcome.light,light);
+    assert.deepEqual(welcome.target,skyAt(light,location.lat,location.lng,date).target);
+  }
+  await send("welcome",{lat:null,lng:0},400);
+  const dark = Date.parse("2026-08-12T00:00:00Z");
+  t.mock.timers.setTime(dark);
+  const here = {lat:0,lng:0};
+  const {azimuth,altitude} = getMoonPosition(new Date(dark),0,0);
+  assert.ok(altitude < 0);
+  const welcome = await send("welcome",here);
+  assert.equal(welcome.light,"moon");
+  assert.equal(welcome.horizon,true);
+  assert.deepEqual(welcome.target,{altitude:0,azimuth});
+  assert.equal(db.prepare("SELECT name FROM sqlite_master WHERE name='letters'").get(),undefined);
+  assert.equal((await send("preview",{...here,light:"moon"})).wait,"moonDown");
+  const {token} = await send("create",letter,201);
+  const result = await send("open",{token,...here,welcome:true,direction:welcome.target});
+  assert.equal(result.wait,"moonDown");
+  assert.ok(!result.note);
+});
+
+test("drafts use the same sky without reading or creating a letter", async t => {
   t.mock.timers.enable({apis:["Date"], now:date});
   const {db,send} = mailbox();
   for (const light of ["sun","moon"]) {

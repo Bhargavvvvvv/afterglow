@@ -62,12 +62,17 @@ export function inkLevel(elapsed) {
   return Math.min(1, Math.max(0,elapsed / 4000));
 }
 
-export function findLight(token, light, view, settled) {
+export function findLight({token, light, welcome}, view, settled) {
   let location, target, direction, tick, refresh, validUntil = 0;
   let lastReading = 0, heldSince = 0, inkSince = 0, slippedAt = 0;
   let previousHint = "", hintAt = 0;
   let opened = false, opening = false, stopped = false;
-  const safety = light === "sun" ? "Keep your back to the sun. Never look directly at it." : "Keep the screen facing you. Turn with your phone to catch the moonlight.";
+  let horizon = false;
+  function instructions() {
+    if (light === "sun") return "Keep your back to the sun. Never look directly at it.";
+    if (horizon) return "The moon is below the horizon. Hold your phone upright and turn in its direction.";
+    return "Keep the screen facing you. Turn with your phone to catch the moonlight.";
+  }
 
   function stop() {
     stopped = true;
@@ -104,6 +109,16 @@ export function findLight(token, light, view, settled) {
       view.problem(reason,next,false);
       return false;
     }
+    if (welcome) {
+      horizon = Boolean(sky.horizon);
+      if (light !== sky.light) {
+        light = sky.light;
+        heldSince = inkSince = slippedAt = 0;
+        previousHint = "";
+        view.ink(0);
+        view.changeLight(light);
+      }
+    }
     target = sky.target;
     validUntil = start + sky.validFor;
     refresh = setTimeout(checkSky, Math.max(1000, sky.validFor - 2500));
@@ -113,6 +128,7 @@ export function findLight(token, light, view, settled) {
     const start = performance.now();
     try {
       const sky = token ? await api("sky", {token, ...location})
+        : welcome ? await api("welcome", location)
         : await api("preview", {light, ...location});
       return update(sky, start);
     } catch (e) { fail(e.message); }
@@ -131,7 +147,7 @@ export function findLight(token, light, view, settled) {
   }
   async function open() {
     if (!token) {
-      // Only a local sample or draft can enter here, after the same hold.
+      // Only the welcome letter or a draft can enter here, after the same hold.
       opened = true;
       view.writeInk();
       return;
@@ -176,7 +192,7 @@ export function findLight(token, light, view, settled) {
         previousHint = hint;
         hintAt = now;
       }
-      view.aim(previousHint,aim.turn,false,safety);
+      view.aim(previousHint,aim.turn,false,instructions());
       return;
     }
     if (slippedAt && inkSince) inkSince += now - slippedAt;
@@ -184,14 +200,14 @@ export function findLight(token, light, view, settled) {
     previousHint = "";
     heldSince ||= now;
     if (!opened) {
-      view.aim("Hold it there…",0,true,light === "sun" ? safety : "The ink will appear in a moment.");
+      view.aim("Hold it there…",0,true,light === "sun" ? instructions() : "The ink will appear in a moment.");
       if (!opening && now-heldSince >= 400) open();
       return;
     }
     inkSince ||= now;
     const level = inkLevel(now - inkSince);
     view.ink(level);
-    view.aim(level === 1 ? "In the " + light + "light" : "Hold it there…",0,true,
+    view.aim(level === 1 ? (horizon ? "Facing the moon" : "In the " + light + "light") : "Hold it there…",0,true,
       level === 1 ? "Turn away and the ink will fade." : "The ink is slowly appearing.");
   }
   async function start() {
@@ -207,7 +223,7 @@ export function findLight(token, light, view, settled) {
       document.addEventListener("visibilitychange", hide);
       window.addEventListener("pagehide", hide);
       if (document.hidden) return hide();
-      view.aim("Waiting for your compass…",0,false,safety);
+      view.aim("Waiting for your compass…",0,false,instructions());
       tick = setInterval(follow,50);
     } catch (e) { fail(e.message); }
   }
