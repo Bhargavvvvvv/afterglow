@@ -63,14 +63,9 @@
 
     <section id="finder" class="scene" hidden aria-labelledby="findTitle">
       <h1 id="findTitle" tabindex="-1">Finding the <em>light.</em></h1>
-      <div class="dial" id="dial" aria-hidden="true">
-        <svg class="icon"><use id="skySymbol" href="#moon"/></svg>
-        <span id="needle"><svg viewBox="0 0 24 16"><path d="M2 14 12 3l10 11"/></svg></span>
-      </div>
-      <p id="instruction" role="status"></p>
-      <p id="detail"></p>
-      <button id="retry" class="primary" hidden>Try again</button>
-      <button id="leave" class="under">Back to the envelope</button>
+      <p id="loadMessage" role="status"></p>
+      <button id="reload" class="primary" hidden>Try again</button>
+      <button id="leave" class="under">Go to Afterglow</button>
     </section>
 
     <section id="reading" class="scene" aria-labelledby="readTitle" hidden>
@@ -83,14 +78,21 @@
           </svg>
         </div>
         <p id="salutation"></p>
-        <div class="ghost" aria-hidden="true"></div>
         <div class="words" id="message" aria-hidden="true">
           <p id="bodyText"></p>
           <p id="signature"></p>
         </div>
         <div class="ray" aria-hidden="true"></div>
       </article>
-      <div id="realign" role="status" hidden></div>
+      <div id="lightGuide" hidden>
+        <div class="dial" id="dial" aria-hidden="true">
+          <svg class="icon"><use id="skySymbol" href="#moon"/></svg>
+          <span id="needle"><svg viewBox="0 0 24 16"><path d="M2 14 12 3l10 11"/></svg></span>
+        </div>
+        <p id="instruction" role="status"></p>
+        <p id="detail"></p>
+        <button id="retry" class="primary" hidden>Try again</button>
+      </div>
       <div id="lightControls">
         <label for="beam">Slide the moon across the page</label>
         <div class="track">
@@ -163,7 +165,7 @@
     <img src="/assets/mark.svg" width="46" alt="">
     <h2 id="guideTitle">How it works</h2>
     <p>Write a letter and share its link. Sunmail opens by day. Moonmail waits for night and a moon above the horizon.</p>
-    <p>On your phone, tap the seal and allow location and compass access. Turn until the screen faces the light. It works indoors, too. Never look directly at the sun.</p>
+    <p>Tap the seal to unfold a blank letter. Allow location and compass access, then hold your screen facing the light. The ink appears over a few seconds. You can stay indoors. Never look directly at the sun.</p>
     <p>Turn away and the ink fades. Each link lasts 30 days. Anyone with the link can try to open it.</p>
     <p class="note">We use your approximate location to check the sky without saving it. Mira’s sample and your own previews use a slider.</p>
     <form method="dialog"><button class="primary">Got it</button></form>

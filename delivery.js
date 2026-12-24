@@ -56,9 +56,15 @@ const failures = {
   network: ["Can’t reach the sky", "Check your connection and try again."]
 };
 
-export function findLight(token, light, view) {
+// Develop the ink only while the screen continuously faces the target.
+export function inkLevel(elapsed) {
+  return Math.min(1, Math.max(0,elapsed / 4000));
+}
+
+export function findLight(token, light, view, settled) {
   let location, target, direction, tick, refresh, validUntil = 0;
-  let lastReading = 0, heldSince = 0, opened = false, opening = false, stopped = false;
+  let lastReading = 0, heldSince = 0, inkSince = 0;
+  let opened = false, opening = false, stopped = false;
   const safety = light === "sun" ? "Keep your back to the sun. Never look directly at it." : "Keep the screen facing you. Turn with your phone to catch the moonlight.";
 
   function stop() {
@@ -130,9 +136,9 @@ export function findLight(token, light, view) {
         heldSince = 0;
         return;
       }
-      if (!update(result,start) || !facing()) return;
+      if (!update(result,start) || !facing() || !heldSince) return;
       opened = true;
-      view.open(result);
+      view.writeInk(result);
     } catch (e) { fail(e.message); }
     finally { opening = false; }
   }
@@ -140,26 +146,28 @@ export function findLight(token, light, view) {
     if (stopped || !target) return;
     const now = performance.now();
     if (now - lastReading > 8000) return fail("compass");
-    if (!direction) {
-      heldSince = 0;
-      if (opened) view.ink(false, "Waiting for your compass…");
+    if (!facing()) {
+      heldSince = inkSince = 0;
+      if (opened) view.ink(0);
+      const aim = direction ? guidance(direction,target) : {text:"Waiting for your compass…",turn:0};
+      view.aim(now >= validUntil ? "Checking the sky…" : aim.text,aim.turn,false,safety);
       return;
     }
-    const {text,turn} = guidance(direction,target);
-    const near = facing();
-    const message = now >= validUntil ? "Checking the sky…" : text;
-    if (opened) {
-      view.ink(near, message);
+    heldSince ||= now;
+    if (!opened) {
+      view.aim("Hold it there…",0,true,light === "sun" ? safety : "The ink will appear in a moment.");
+      if (!opening && now-heldSince >= 400) open();
       return;
     }
-    if (!near) heldSince = 0;
-    else if (!heldSince) heldSince = now;
-    view.aim(near ? "Hold still…" : message, turn, near, safety);
-    if (near && !opening && now-heldSince >= 750) open();
+    inkSince ||= now;
+    const level = inkLevel(now - inkSince);
+    view.ink(level);
+    view.aim(level === 1 ? "In the " + light + "light" : "Hold it there…",0,true,
+      level === 1 ? "Turn away and the ink will fade." : "The ink is slowly appearing.");
   }
   async function start() {
     try {
-      const allowed = await allowMotion();
+      const [allowed] = await Promise.all([allowMotion(),settled]);
       if (stopped) return;
       location = await locate();
       if (stopped || !(await checkSky())) return;

@@ -9,7 +9,7 @@
 
 Choose **Sunmail** or **Moonmail**, write a letter and select **Create link**. Share it with someone you trust. Each link lasts 30 days.
 
-On a phone, tap the wax seal and allow location and compass access. Turn with the phone until the screen faces the light. The words fade when you turn away. It works indoors and through clouds.
+Tap the wax seal to unfold a blank sheet. Allow location and compass access on your phone. Hold the screen toward the light for four seconds to bring out the ink. Turn away and the words fade. It works indoors and through clouds.
 
 - **Sunmail** opens when the sun is up. Keep your back to the sun.
 - **Moonmail** opens after sunset while the moon is above your horizon.

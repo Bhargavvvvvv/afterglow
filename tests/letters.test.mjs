@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { screenDirection, separation } from "../direction.js";
 import { skyAt, nextWindow, aligned } from "../server/sky.js";
+import { inkLevel } from "../delivery.js";
 import { onRequestPost } from "../functions/api/letters.js";
 
 // Keep the API tests on real SQLite with a minimal adapter for D1 statements.
@@ -100,4 +101,8 @@ test("reject malformed letters and limit bulk creation",async () => {
   await send("envelope",{token:"bad"},404);
   for (let i=0;i<30;i++) await send("create",letter,201);
   await send("create",letter,429);
+});
+
+test("ink develops gradually over four seconds of alignment", () => {
+  assert.deepEqual([0,1000,2000,3000,4000,8000].map(inkLevel),[0,.25,.5,.75,1,1]);
 });

@@ -13,7 +13,7 @@
   position:absolute;inset:calc(var(--crease) - 6px) 0 0;
   background:linear-gradient(to bottom,transparent,#ffffff70 5px,#44365344 7px,#40344824 36px,transparent);
 }
-.opening :is(#readTitle,#lightControls) {opacity:0}
+.opening :is(#readTitle,#lightControls,#lightGuide) {opacity:0}
 #envelope:active {transform:none}
 
 .unfold {

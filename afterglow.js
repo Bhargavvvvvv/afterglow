@@ -40,10 +40,10 @@ function show(screen, title) {
 
 function clearReading() {
   paper.removeAttribute("aria-hidden");
-  reading.classList.remove("shared","away","done");
+  reading.classList.remove("shared","away","done","legible");
+  paper.style.removeProperty("--ink");
   for (const id of ["salutation","bodyText","signature"]) $(id).textContent = "";
-  paper.querySelector(".ghost").textContent = "";
-  $("realign").hidden = true;
+  $("lightGuide").hidden = true;
   $("message").setAttribute("aria-hidden","true");
 }
 
@@ -72,6 +72,8 @@ function illuminate(value) {
   if (letter === received) return;
   const progress = Math.max(0, Math.min(100, Math.round(value)));
   beam.value = progress;
+  $("salutation").style.opacity = Math.min(1,progress/20);
+  $("salutation").setAttribute("aria-hidden",String(!progress));
   paper.style.setProperty("--progress", progress + "%");
   $("lightControls").querySelector(".knob").style.left =
     "calc(" + progress + "% - " + (42 * progress / 100) + "px)";
@@ -89,88 +91,112 @@ function nameLight() {
   $("readTitle").innerHTML = letter.light === "sun" ? "Sun<em>mail</em>" : "Moon<em>mail</em>";
 }
 
-function unfold(content, shared) {
-  clearReading();
-  if (shared) {
-    reading.classList.add("shared","done");
-    nameLight();
-    $("message").removeAttribute("aria-hidden");
-  } else {
-    $("readTitle").innerHTML = "Find the <em>light.</em>";
-    paper.querySelector(".ghost").textContent = content.note;
-    illuminate(0);
-  }
+function writeInk(content) {
   $("salutation").textContent = content.recipient === "you" ? "Hey you," : "Dear " + content.recipient + ",";
-  paper.querySelector(".postage use").setAttribute("href","#" + letter.light);
   $("bodyText").textContent = content.note;
   $("signature").textContent = "— " + letter.sender;
-  $("lightControls").hidden = shared;
-  $("readActions").hidden = !shared;
-  $("lightControls").querySelector("label").textContent = "Slide the " + letter.light + " across the page";
-  $("reply").querySelector("span").textContent = preview ? "Edit letter" : "Write back";
-  $("again").querySelector("span").textContent = shared ? "Close" : "Replay";
-  // A shared note returns to the same sealed envelope for the opening animation.
-  if (shared) show(arrival,"greeting");
-  unfoldLetter(() => {
-    if (shared && !stopTracking) return;
-    show(reading, "readTitle");
-  });
 }
 
-function finder(title, instruction, detail, retry = false, missing = false) {
-  reset();
-  $("findTitle").textContent = title;
-  $("instruction").textContent = instruction;
-  $("detail").textContent = detail;
-  $("dial").classList.remove("near","tracking");
-  $("retry").hidden = !retry;
-  $("leave").textContent = received && !missing ? "Back to the envelope" : "Go to Afterglow";
-  show($("finder"),"findTitle");
+function guide(message, detail, turn = null, near = false) {
+  $("dial").classList.toggle("near",near);
+  $("dial").classList.toggle("tracking",turn !== null);
+  $("needle").style.transform = "rotate(" + (turn || 0) + "deg)";
+  if ($("instruction").textContent !== message) $("instruction").textContent = message;
+  if ($("detail").textContent !== detail) $("detail").textContent = detail;
+}
+
+function ink(progress) {
+  paper.style.setProperty("--ink",progress);
+  reading.classList.toggle("away",progress === 0);
+  reading.classList.toggle("legible",progress === 1);
+  paper.setAttribute("aria-hidden",String(progress < 1));
+  $("reply").disabled = progress < 1;
 }
 
 const view = {
   problem(message,detail,missing) {
-    if (missing) received = null;
-    finder(missing ? "Letter unavailable" : "Still sealed", missing ? detail : message,
-      missing ? "" : detail, !missing, missing);
+    if (missing) {
+      received = null;
+      unavailable(detail,true);
+      return;
+    }
+    reset();
+    prepareSheet(true);
+    guide(message,detail);
+    $("retry").hidden = false;
   },
   pause() { showEnvelope(received); },
-  aim(message,turn,near,safety) {
-    $("dial").classList.toggle("near",near);
-    $("dial").classList.add("tracking");
-    $("needle").style.transform = "rotate(" + turn + "deg)";
-    if ($("instruction").textContent !== message) $("instruction").textContent = message;
-    if ($("detail").textContent !== safety) $("detail").textContent = safety;
-  },
-  open(result) { unfold(result,true); },
-  ink(visible, message) {
-    reading.classList.toggle("away",!visible);
-    $("realign").hidden = visible;
-    paper.setAttribute("aria-hidden",String(!visible));
-    if (!visible && $("realign").textContent !== message) $("realign").textContent = message;
-  }
+  aim(message,turn,near,safety) { guide(message,safety,turn,near); },
+  writeInk,
+  ink
 };
 
-function startFinding() {
-  finder("Find the " + received.light, "Checking your sky…", "Allow location and compass access on your phone.");
-  stopTracking = findLight(token,received.light,view);
+function startFinding(settled) {
+  $("retry").hidden = true;
+  guide("Finding the " + received.light + "…","Allow location and compass access on your phone.");
+  stopTracking = findLight(token,received.light,view,settled);
+}
+
+function prepareSheet(shared) {
+  clearReading();
+  $("salutation").removeAttribute("style");
+  $("salutation").removeAttribute("aria-hidden");
+  paper.querySelector(".postage use").setAttribute("href","#" + letter.light);
+  $("lightControls").hidden = shared;
+  $("lightGuide").hidden = !shared;
+  $("readActions").hidden = !shared;
+  $("reply").disabled = false;
+  $("reply").querySelector("span").textContent = preview ? "Edit letter" : "Write back";
+  $("again").querySelector("span").textContent = shared ? "Close" : "Replay";
+  if (shared) {
+    reading.classList.add("shared","done");
+    nameLight();
+    $("message").removeAttribute("aria-hidden");
+    ink(0);
+  } else {
+    $("readTitle").innerHTML = "Find the <em>light.</em>";
+    $("lightControls").querySelector("label").textContent = "Slide the " + letter.light + " across the page";
+    writeInk(letter);
+    illuminate(0);
+  }
 }
 
 function openLetter() {
   if (arrival.hidden || arrival.inert) return;
-  if (letter === received) startFinding();
-  else unfold(letter,false);
+  const shared = letter === received;
+  prepareSheet(shared);
+  // Start the permission request in the tap gesture on iOS, but never let
+  // a fast sensor or network response populate the sheet during its flight.
+  const settled = new Promise(resolve => {
+    unfoldLetter(() => {
+      show(reading, "readTitle");
+      resolve();
+    });
+  });
+  if (shared) startFinding(settled);
+}
+
+function unavailable(message,missing) {
+  reset();
+  $("findTitle").textContent = "Letter unavailable";
+  $("loadMessage").textContent = message;
+  $("reload").hidden = missing;
+  show($("finder"),"findTitle");
 }
 
 async function loadLetter() {
-  finder("A letter for you", "Finding the envelope…", "");
+  $("findTitle").textContent = "A letter for you";
+  $("loadMessage").textContent = "Finding the envelope…";
+  $("reload").hidden = true;
+  show($("finder"),"findTitle");
   try {
     received = await api("envelope",{token});
     if (!$("finder").hidden) showEnvelope(received);
   } catch (e) {
     if ($("finder").hidden) return;
-    if (e.message === "missing") view.problem("Letter unavailable","This link has expired or is incomplete. Ask the sender for a new one.",true);
-    else view.problem("Can’t reach the letter", "Check your connection and try again.",false);
+    const missing = e.message === "missing";
+    unavailable(missing ? "This link has expired or is incomplete. Ask the sender for a new one." :
+      "Check your connection and try again.",missing);
   }
 }
 
@@ -190,8 +216,9 @@ $("envelope").onclick = $("unseal").onclick = openLetter;
 $("about").onclick = () => $("guide").showModal();
 $("home").onclick = home;
 $("again").onclick = $("cancel").onclick = () => showEnvelope(letter);
-$("retry").onclick = () => received ? startFinding() : loadLetter();
-$("leave").onclick = () => received ? showEnvelope(received) : home();
+$("retry").onclick = () => startFinding();
+$("reload").onclick = loadLetter;
+$("leave").onclick = home;
 $("write").onclick = compose;
 $("reply").onclick = () => {
   if (!preview && !writer.elements.recipient.value) writer.elements.recipient.value = letter.sender;

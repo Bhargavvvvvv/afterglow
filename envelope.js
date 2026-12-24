@@ -146,7 +146,7 @@ function unfoldLetter(finish) {
   }
   play(document.getElementById("readTitle"),[{opacity:0},{opacity:1}],
     {delay:1410,duration:400,easing:"ease-out"});
-  play(document.getElementById("lightControls"),[{opacity:0},{opacity:1}],
+  play(document.getElementById(reading.classList.contains("shared") ? "lightGuide" : "lightControls"),[{opacity:0},{opacity:1}],
     {delay:1720,duration:160,easing:"ease-out"});
 
   window.addEventListener("resize", complete, {once:true});
