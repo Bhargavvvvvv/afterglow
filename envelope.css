@@ -1,0 +1,82 @@
+/* Each .piece is a plane in viewport space. The real sheet is in the
+   reading layout between the backing and the pocket, at depth 2. */
+.opening {overflow:hidden}
+.opening #arrival {position:absolute;inset:auto 0;top:var(--arrival-y)}
+.opening #envelope {visibility:hidden}
+#reading {animation:none}
+.paper-lift {
+  position:relative;z-index:2;transform-origin:50% 0;
+  filter:drop-shadow(0 4px 3px #44294a19) drop-shadow(0 16px 21px #33194729);
+}
+.paper-lift #paper {box-shadow:none;pointer-events:none}
+.crease {
+  position:absolute;inset:calc(var(--crease) - 6px) 0 0;
+  background:linear-gradient(to bottom,transparent,#ffffff70 5px,#44365344 7px,#40344824 36px,transparent);
+}
+.opening :is(#readTitle,#lightControls) {opacity:0}
+#envelope:active {transform:none}
+
+.unfold {
+  --closed:url(assets/moon.webp);
+  --open:url(assets/moon-pocket.webp);
+  --fold:7%;
+  --cut:polygon(2% 7%, 5.6% 15.3%, 35.6% 50.6%, 50% 64.2%, 64% 51%, 94.2% 16.3%, 98% 7%, 100% 7%, 100% 100%, 0 100%, 0 7%);
+  /* Trace the edge of the outer flap, the wax and the lavender stem. */
+  --edge:polygon(1.9% 7%,98% 7%,94% 18.5%,60% 55%,59.6% 58%,59.6% 60%,58.7% 63%,56% 65.5%,54% 68%,50% 70.3%,46% 69%,44.4% 67%,41.1% 64%,35.6% 72.2%,36.4% 69.3%,40.5% 63%,39% 60%,38.4% 53.8%,34% 50%,5.7% 17.8%);
+  --liner:polygon(2% 7%,98% 7%,94% 18%,52% 64%,50% 65%,48% 64%,6% 18%);
+  --shade:#08081d;
+  --foil:#e1c592;
+  --glue:radial-gradient(ellipse 11.2% 17.8% at 49.4% 52.8%, #504d6c 72%, #827b92 83%, #5d556e 90%, #a096a3 94%, #806b4e 97%);
+  pointer-events:none;
+}
+.day .unfold {
+  --closed:url(assets/sun.webp);
+  --open:url(assets/sun-pocket.webp);
+  --fold:5%;
+  --cut:polygon(1.9% 5%,4% 12.5%,37.4% 51.5%,50% 63.5%,61.8% 52.3%,96.2% 11.6%,98.1% 5%,100% 5%,100% 100%,0 100%,0 5%);
+  --edge:polygon(1.8% 5%,98.2% 5%,96.1% 13.4%,61% 52%,61% 56%,59% 61%,57.8% 65%,54.6% 69.4%,51% 69.5%,48.2% 70.4%,44% 68%,40.8% 66.7%,38.5% 62%,37.5% 57%,37.9% 52%,3.8% 14.5%);
+  --liner:polygon(2% 5%,98% 5%,96% 14%,52% 64%,50% 65%,48% 64%,4% 14%);
+  --shade:#572712;
+  --foil:#a25126;
+  --glue:radial-gradient(ellipse 12.4% 18.5% at 49.6% 52.3%, #a03e15 73%, #bc4e1f 85%, #ec7a3a 94%, #9d421e 96%);
+}
+.piece {
+  position:fixed;left:var(--left);top:var(--top);
+  width:var(--width);height:var(--height);
+  transform-origin:50% 50%;
+  will-change:transform;
+}
+.backing,.closed {
+  filter:drop-shadow(1px 4px 4px #3a223732) drop-shadow(0 14px 12px #4625442b);
+}
+.backing {z-index:1;background:var(--open) center/100% 100%}
+.backing::after {
+  content:"";position:absolute;inset:var(--fold) 2.4% 12%;
+  background:linear-gradient(to bottom,transparent 0%,var(--shade) 84%);
+  opacity:.46;
+}
+.pocket {z-index:3;filter:drop-shadow(0 -2px 3px #1e0f293d)}
+.pocket div {height:100%;background:var(--open) center/100% 100%;clip-path:var(--cut)}
+.cast {z-index:4;filter:blur(5px)}
+.cast div {height:100%;transform-origin:50% var(--fold);background:var(--shade);clip-path:var(--edge)}
+.lid {z-index:5}
+.hinge {transform-origin:50% var(--fold);height:100%}
+.outside,.inside {
+  position:absolute;inset:0;
+}
+.outside {background:var(--closed) center/100% 100%;clip-path:var(--edge)}
+.inside {
+  opacity:0;
+  clip-path:var(--edge);
+  background:var(--glue);
+}
+.inside::before {
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(180deg,transparent 4%,#120e254d var(--fold),transparent 16%,#fff5ee1c 45%,transparent 70%), var(--open) center/100% 100%;
+  clip-path:var(--liner);
+}
+.inside::after {
+  content:"";position:absolute;inset:var(--fold) 0 auto;height:1px;
+  background:var(--foil);opacity:.5;
+}
+.closed {z-index:6;background:var(--closed) center/100% 100%}

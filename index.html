@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#c3c4ed">
+  <title>Afterglow — A letter for you</title>
+  <link rel="icon" href="assets/mark.svg">
+  <link rel="preload" href="assets/dusk.webp" as="image">
+  <link rel="preload" href="assets/moon.webp" as="image">
+  <link rel="preload" href="assets/moon-pocket.webp" as="image">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="envelope.css">
+  <script defer src="envelope.js"></script>
+  <script defer src="afterglow.js"></script>
+</head>
+<body>
+  <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="pen" viewBox="0 0 24 24"><path d="m3 21 9-9m-6 6c1-5 1-9 5-12s8-3 10-3c0 3-1 6-3 9h-4l2 2c-2 2-5 3-10 4Z"/></symbol>
+    <symbol id="open" viewBox="0 0 24 24"><path d="M2 10l9-7a2 2 0 0 1 2 0l9 7v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2ZM2 10l8 5m12-5-8 5m-11 5 8-6a2 2 0 0 1 2 0l8 6"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M20.9 14.2A9.1 9.1 0 0 1 10 3.2a9.1 9.1 0 1 0 10.9 11Z"/><path d="M17 3v6m-3-3h6"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5m0-9v.25"/></symbol>
+    <symbol id="star" viewBox="0 0 20 24"><path fill="currentColor" stroke="none" d="M10 0C11.3 9.3 12 10.6 20 12c-8 1.4-8.7 2.7-10 12C8.7 14.7 8 13.4 0 12 8 10.6 8.7 9.3 10 0Z"/></symbol>
+  </svg>
+  <div class="sky" aria-hidden="true">
+    <div id="stars"></div>
+    <svg class="orb" viewBox="0 0 90 90">
+      <path d="M64 12A35 35 0 1 0 81 63 32 32 0 0 1 64 12Z"/>
+      <circle cx="45" cy="45" r="33"/>
+    </svg>
+  </div>
+  <header>
+    <button class="brand" id="home" aria-label="Afterglow, return to sample letter"><img src="assets/mark.svg" alt="" width="42" height="37">Afterglow</button>
+    <nav>
+      <button id="about" aria-label="How it works"><svg class="icon"><use href="#info"/></svg><span>How it works</span></button>
+      <button id="write" class="outlined"><svg class="icon"><use href="#pen"/></svg><span>Write a letter</span></button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="arrival" aria-labelledby="greeting">
+      <h1 id="greeting" tabindex="-1">A letter <em>for you.</em></h1>
+      <div class="byline">
+        <span>From <b id="by">Mira</b></span>
+        <svg viewBox="0 0 28 26" aria-hidden="true"><path d="M14 23C10 17-1 9 3 4c4-5 11 5 11 8 1-4 9-14 12-9 3 5-8 16-12 20l-1-3"/></svg>
+      </div>
+      <button id="envelope" aria-label="Open the sealed letter">
+        <img id="stationery" src="assets/moon.webp" alt="" width="1200" height="800">
+        <svg aria-hidden="true" class="spark"><use href="#star"/></svg>
+        <svg aria-hidden="true" class="spark"><use href="#star"/></svg>
+        <svg aria-hidden="true" class="spark"><use href="#star"/></svg>
+      </button>
+      <button class="primary" id="unseal"><svg class="icon"><use href="#open"/></svg>Open letter</button>
+      <div class="delivery"><svg class="icon"><use id="lightIcon" href="#moon"/></svg><span id="deliveryText">Sent by moonlight</span></div>
+    </section>
+
+    <section id="reading" class="scene" aria-labelledby="readTitle" hidden>
+      <h1 tabindex="-1" id="readTitle">Find the <em>light.</em></h1>
+      <article id="paper" class="sheet">
+        <div class="postage" aria-hidden="true">
+          <svg class="icon"><use href="#moon"/></svg>
+          <svg viewBox="0 0 78 35" class="postmark">
+            <path d="M1 7c26-20 45 18 76 0M1 16c26-20 45 18 76 0M1 25c26-20 45 18 76 0"/>
+          </svg>
+        </div>
+        <p id="salutation"></p>
+        <div class="ghost" aria-hidden="true"></div>
+        <div class="words" id="message" aria-hidden="true">
+          <p id="bodyText"></p>
+          <p id="signature"></p>
+        </div>
+        <div class="ray" aria-hidden="true"></div>
+      </article>
+      <div id="lightControls">
+        <label for="beam">Slide the moon across the page</label>
+        <div class="track">
+          <input type="range" min="0" max="100" value="0" id="beam" aria-label="Move the light to reveal the letter">
+          <span class="knob"><svg class="icon"><use id="knobIcon" href="#moon"/></svg></span>
+        </div>
+        <button id="reveal" class="under">Read the whole letter</button>
+      </div>
+      <div class="actions" id="readActions" hidden>
+        <button id="again" class="outlined"><svg class="icon"><use href="#back"/></svg>Replay</button>
+        <button id="reply" class="primary"><svg class="icon"><use href="#pen"/></svg><span>Write back</span></button>
+      </div>
+    </section>
+
+    <section id="writing" class="scene" hidden aria-labelledby="writeTitle">
+      <h1 id="writeTitle" tabindex="-1">Your <em>letter.</em></h1>
+      <form id="writer">
+        <fieldset>
+          <legend class="sr">Choose your light</legend>
+          <label><input type="radio" name="light" value="sun"><svg class="icon"><use href="#sun"/></svg>Sunmail</label>
+          <label><input type="radio" name="light" value="moon" checked><svg class="icon"><use href="#moon"/></svg>Moonmail</label>
+        </fieldset>
+        <div class="sheet">
+          <label>Dear <input type="text" name="recipient" aria-label="Recipient" maxlength="28" placeholder="someone"></label>
+          <textarea aria-label="Your message" name="note" maxlength="480" required rows="5" placeholder="I wanted to tell you…"></textarea>
+          <label>From <input type="text" name="sender" aria-label="Your name" maxlength="28" placeholder="your name" required></label>
+        </div>
+        <div class="actions">
+          <button type="button" class="outlined" id="cancel">Back</button>
+          <button class="primary"><svg class="icon"><use href="#open"/></svg>Preview letter</button>
+        </div>
+        <p class="note">Preview only. Your words stay on this page.</p>
+      </form>
+    </section>
+  </main>
+  <template id="envelope-parts">
+    <div class="unfold" aria-hidden="true">
+      <div class="piece backing"></div>
+      <div class="piece pocket"><div></div></div>
+      <div class="piece cast"><div></div></div>
+      <div class="piece lid">
+        <div class="hinge">
+          <div class="outside"></div>
+          <div class="inside"></div>
+        </div>
+      </div>
+      <div class="piece closed"></div>
+    </div>
+  </template>
+
+  <dialog id="guide" aria-labelledby="guideTitle">
+    <form method="dialog"><button class="close" aria-label="Close"><svg class="icon"><use href="#x"/></svg></button></form>
+    <img src="assets/mark.svg" width="46" alt="">
+    <h2 id="guideTitle">How it works</h2>
+    <p>Break the seal, then slide the light across the paper. Each line will appear as the light passes over it.</p>
+    <p>Feel like writing? Choose Sunmail or Moonmail, write a few words, then preview how the letter opens.</p>
+    <p class="note">Mira’s letter is a sample. This preview doesn’t send or save letters.</p>
+    <form method="dialog"><button class="primary">Got it</button></form>
+  </dialog>
+</body>
+</html>
