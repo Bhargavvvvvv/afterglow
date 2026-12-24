@@ -7,18 +7,30 @@
   <img src="docs/sunmail.jpg" width="49%" alt="Sunlight revealing a handwritten reply to Mira">
 </p>
 
-Break the wax seal on Mira’s letter. As the paper slides out, drag the moon across the page to uncover her words. Choose **Write back** to preview a reply in **Sunmail** or **Moonmail**.
+Choose **Sunmail** or **Moonmail**, write a letter and select **Create link**. Share it with someone you trust. Each link lasts 30 days.
 
-You can also use the arrow keys on the slider or choose **Read the whole letter**. Afterglow respects reduced motion.
+On a phone, tap the wax seal and allow location and compass access. Turn with the phone until the screen faces the light. The words fade when you turn away. It works indoors and through clouds.
+
+- **Sunmail** opens when the sun is up. Keep your back to the sun.
+- **Moonmail** opens after sunset while the moon is above your horizon.
+- **Mira’s sample and sender previews** use a slider so you can try them on any device.
 
 ## Run locally
 
-From the repository root, run
+With Node.js 24 and npm installed, run
 
 ```sh
-python3 -m http.server 4317 --bind 127.0.0.1
+npm ci
+npm test
+npm run dev
 ```
 
-Open [Afterglow](http://127.0.0.1:4317/). The site uses plain HTML, CSS and JavaScript with [locally hosted fonts](assets/fonts). There’s no build step.
+Open [localhost:8788](http://localhost:8788/). Wrangler uses local D1 storage. For phone testing, use HTTPS and a browser with an absolute compass reading.
 
-**Preview only.** Light is simulated. Letters stay in memory and disappear on refresh. Afterglow doesn’t send or save them.
+## How it works
+
+The Pages Function uses server time and [SunCalc](https://github.com/mourner/suncalc) to check the sky against rounded coordinates. It releases the message within 15° of alignment. Location and direction stay out of the database.
+
+D1 stores encrypted letters. The random key travels in the link, which also reveals the sender’s name when opened. Expired links stop working immediately. New writes clean up expired records. Sensor readings can be simulated, so treat the link as private.
+
+Pushes to `main` run tests and deploy to Cloudflare Pages through [GitHub Actions](.github/workflows/deploy.yml).

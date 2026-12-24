@@ -1,0 +1,103 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { screenDirection, separation } from "../direction.js";
+import { skyAt, nextWindow, aligned } from "../server/sky.js";
+import { onRequestPost } from "../functions/api/letters.js";
+
+// Keep the API tests on real SQLite with a minimal adapter for D1 statements.
+function mailbox() {
+  const db = new DatabaseSync(":memory:");
+  const DB = {
+    prepare(sql) {
+      const stmt = db.prepare(sql);
+      let args = [];
+      return {
+        bind(...values) { args = values; return this; },
+        run() { return {results:stmt.all(...args)}; },
+        first() { return stmt.get(...args); }
+      };
+    },
+    batch: statements => statements.map(s => s.run())
+  };
+  return {
+    db,
+    async send(action, fields, status = 200) {
+      const request = new Request("https://example.test/api/letters",{
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({action,...fields})
+      });
+      const response = await onRequestPost({request,env:{DB}});
+      assert.equal(response.status,status);
+      assert.match(response.headers.get("Cache-Control"), /no-store/);
+      return response.json();
+    }
+  };
+}
+
+const letter = {sender:"Jo",recipient:"Mo",note:"A secret letter.", light:"moon"};
+const date = Date.parse("2026-12-24T16:47:00Z");
+const day = {lat:30,lng:-70};
+const night = {lat:30,lng:45};
+test("clock, local horizon, and night are independent conditions", () => {
+  assert.equal(skyAt("moon",30,-70,date).wait,"day");
+  assert.equal(skyAt("sun",30,45,date).wait,"night");
+  assert.ok(skyAt("moon",30,45,date).target.altitude>20);
+  assert.ok(skyAt("sun",30,-70,date).target.altitude>30);
+  const dark = Date.parse("2026-08-12T00:00:00Z");
+  assert.equal(skyAt("moon",0,0,dark).wait,"moonDown");
+  const next = nextWindow("moon",30,-70,date);
+  assert.ok(next>date && skyAt("moon",30,-70,next).target);
+  assert.equal(nextWindow("sun",89,0,date),null);
+});
+
+test("absolute Android and Safari compass readings use the screen normal", () => {
+  const target = {azimuth:90,altitude:30};
+  assert.ok(separation(screenDirection({absolute:true,alpha:90,beta:60,gamma:0}),target)<0.001);
+  assert.ok(separation(screenDirection({webkitCompassHeading:270,beta:60,gamma:0}),target)<0.001);
+  assert.ok(separation(screenDirection({absolute:true,alpha:0,beta:0,gamma:60}),target)<0.001);
+  assert.equal(screenDirection({alpha:0,beta:0,gamma:0}),null);
+  assert.equal(screenDirection({absolute:true,alpha:null,beta:null,gamma:null}),null);
+  assert.equal(screenDirection({webkitCompassHeading:90,webkitCompassAccuracy:-1,beta:45,gamma:0}),null);
+  assert.ok(aligned({azimuth:359,altitude:10},{azimuth:1,altitude:10}));
+  assert.ok(!aligned({azimuth:190,altitude:30},target));
+});
+
+for (const light of ["sun","moon"]) test(light + " letter stays sealed until both checks pass", async t => {
+  t.mock.timers.enable({apis:["Date"], now:date});
+  const {db,send} = mailbox();
+  const data = {...letter,light};
+  const {token,expires} = await send("create",data,201);
+  assert.equal(token.length,22);
+  assert.notEqual((await send("create",data,201)).token,token);
+  assert.equal(expires,date+30*86400000);
+  const stored = JSON.stringify(db.prepare("SELECT * FROM letters").all());
+  assert.ok(!stored.includes(token) && !stored.includes(data.note));
+  assert.deepEqual(await send("envelope",{token}),{sender:data.sender,light});
+  const ok = {token,...(light==="sun"?day:night)};
+  const wrong = {token,...(light==="sun"?night:day)};
+  const sky = await send("sky",ok);
+  assert.ok(sky.target && !sky.note);
+  const closed = await send("open",{...wrong,direction:sky.target,time:date+43200000});
+  assert.equal(closed.wait, light==="sun"?"night":"day");
+  assert.ok(!closed.note && !closed.recipient);
+  for (const direction of [undefined,{}, {altitude:0,azimuth:-1}, {altitude:-90,azimuth:0}]) {
+    const result = await send("open",{...ok,direction});
+    assert.ok(!result.note && !result.recipient);
+  }
+  assert.equal((await send("open",{...ok,direction:sky.target})).note,letter.note);
+  await send("open",{...ok,lat:null,direction:sky.target},400);
+  t.mock.timers.setTime(expires);
+  await send("envelope",{token},404);
+  await send("open",{...ok,direction:sky.target},404);
+});
+
+test("reject malformed letters and limit bulk creation",async () => {
+  const {send} = mailbox();
+  for (const invalid of [{light:"stars"},{note:" "},{note:"a".repeat(481)},{sender:1}]) {
+    await send("create",{...letter,...invalid},400);
+  }
+  await send("envelope",{token:"bad"},404);
+  for (let i=0;i<30;i++) await send("create",letter,201);
+  await send("create",letter,429);
+});

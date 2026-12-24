@@ -4,7 +4,7 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const pocketImage = new Image();
 
 function preparePocket(light) {
-  pocketImage.src = "assets/" + light + "-pocket.webp";
+  pocketImage.src = "/assets/" + light + "-pocket.webp";
 }
 preparePocket("moon");
 
@@ -21,6 +21,7 @@ function unfoldLetter(finish) {
   }
 
   const animations = [];
+  document.addEventListener("visibilitychange", complete, {once:true});
   const lift = document.createElement("div");
   lift.className = "paper-lift";
   const parts = document.getElementById("envelope-parts").content.firstElementChild.cloneNode(true);
@@ -35,6 +36,7 @@ function unfoldLetter(finish) {
 
   function complete() {
     if (!parts.isConnected) return;
+    document.removeEventListener("visibilitychange", complete);
     window.removeEventListener("resize", complete);
     window.removeEventListener("keydown", skip);
     reducedMotion.removeEventListener("change", complete);

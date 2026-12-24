@@ -183,3 +183,45 @@ dialog .primary {margin-top:10px}
 
 body:has(#reading:not([hidden])) .orb {opacity:.55}
 @media (min-width:641px) and (max-width:950px){.orb {right:7%}}
+
+/* Sharing and finding a real letter */
+.access, #finder p, #sharing p, #writer .note {text-wrap:pretty;line-height:1.5}
+.access {max-width:330px;margin:12px 20px 0}
+#writer .note + .note {margin-top:3px}
+#writer .note {color:#42324a}
+#sendError {margin:10px auto 0;max-width:36ch;color:#73273d}
+#shareTitle {overflow-wrap:anywhere;line-height:1.15}
+#sentEnvelope {display:block;width:min(64vw,39svh,340px);height:auto;margin:22px auto 30px;transform:rotate(-5deg);filter:drop-shadow(0 13px 15px #33194740)}
+#shareHint {max-width:37ch;margin:auto}
+#url {display:block;width:min(100%,420px);text-align:center;min-height:48px;color:var(--ink);border:1px solid #49375085;background:#fff9eedb;border-radius:4px;padding:0 12px;font-size:16px;margin:20px auto}
+#copied {font-size:14px}
+#finder {display:flex;flex-direction:column;align-items:center}
+#finder p {max-width:35ch;text-wrap:balance}
+#instruction {font:500 29px/1.15 var(--hand);text-wrap:balance}
+#detail {margin:10px auto 18px;font-size:16px}
+#leave {margin-top:6px}
+.dial {width:clamp(128px,23svh,210px);aspect-ratio:1;position:relative;margin:36px 0;display:grid;place-items:center;
+  border:1px solid #43355d75;border-radius:50%;background:#fffcf331}
+.dial::after {position:absolute;content:"";inset:10%;border-radius:50%;border:1px dashed #43355d7d}
+.dial .icon {width:40%;height:40%;stroke-width:1;fill:#fff6e3;transition:filter .25s}
+.dial.near .icon {filter:drop-shadow(0 0 16px #fff)}
+#needle {display:none;position:absolute;inset:0}
+#needle svg {width:23px;position:absolute;top:-9px;left:calc(50% - 11.5px);stroke:currentColor;fill:var(--ink)}
+.tracking:not(.near) #needle {display:block}
+#reading.shared #paper {touch-action:auto}
+.shared #message,.shared #salutation {opacity:1;transition:opacity .32s ease;animation:none}
+.opening .shared #paper :is(#message,#salutation),.shared.away #paper :is(#message,#salutation) {opacity:0;pointer-events:none;user-select:none}
+.opening .shared :is(#readActions,#realign) {visibility:hidden}
+.shared.away #paper::before {opacity:1}
+#realign {position:fixed;top:50%;left:50%;width:min(78vw,440px);transform:translate(-50%,-50%);z-index:2;
+  font:500 28px/1.1 var(--hand);text-align:center;text-wrap:balance;pointer-events:none}
+@media (max-width:440px) {
+  #writer .actions {gap:10px}
+  #writer .actions button {padding:0 15px;gap:7px;font-size:15px}
+  #writer .sheet {margin-bottom:20px}
+  #arrival:has(.access:not([hidden])) {padding-bottom:32px}
+}
+@media(max-width:350px) {
+  #writer .actions button {padding:0 12px;font-size:14px}
+  #seal svg {display:none}
+}

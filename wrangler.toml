@@ -1,0 +1,8 @@
+name = "dearafterglow"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "afterglow-letters"
+database_id = "bfa447cb-5ccb-4ae8-85d5-ab11e8857404"

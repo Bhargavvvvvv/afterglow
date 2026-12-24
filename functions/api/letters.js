@@ -1,0 +1,99 @@
+import { skyAt, aligned, nextWindow } from "../../server/sky.js";
+
+const utf8 = new TextEncoder();
+const digest = async text => new Uint8Array(await crypto.subtle.digest("SHA-256", utf8.encode(text)));
+const encode = bytes => btoa(String.fromCharCode(...bytes)).replaceAll("+","-").replaceAll("/","_").replace(/=+$/, "");
+const decode = value => Uint8Array.from(atob(value.replaceAll("-","+").replaceAll("_","/")), c => c.charCodeAt(0));
+const reply = (data, status = 200) => Response.json(data, {
+  status, headers: { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }
+});
+const invalid = () => reply({ error: "invalid" }, 400);
+const missing = () => reply({ error: "missing" }, 404);
+
+function validLetter({sender, recipient, note, light}) {
+  const valid = (value, limit) => typeof value === "string" && value.trim() && value.length <= limit;
+  return valid(sender,28) && valid(recipient,28) && valid(note,480) && ["sun","moon"].includes(light);
+}
+
+async function canSend(db, ip) {
+  // A short-lived, per-hour counter limits bulk writes. Never put the
+  // counter or location on a letter, and don't store the raw address.
+  const hour = Math.floor(Date.now()/3600000);
+  const bucket = encode(await digest(hour + ":" + ip));
+  await db.prepare("CREATE TABLE IF NOT EXISTS quotas (bucket TEXT PRIMARY KEY, hour INTEGER, total INTEGER)").run();
+  const [, quota] = await db.batch([
+    db.prepare("DELETE FROM quotas WHERE hour < ?").bind(hour),
+    db.prepare(`INSERT INTO quotas VALUES (?, ?, 1)
+      ON CONFLICT(bucket) DO UPDATE SET total=total+1 WHERE total < 30 RETURNING total`).bind(bucket, hour)
+  ]);
+  return quota.results.length > 0;
+}
+
+// Each link holds a fresh AES key. D1 stores only its digest and the sealed
+// letter. No link, message, sender or recipient is stored in plaintext.
+async function keyFor(token) {
+  return crypto.subtle.importKey("raw", decode(token), "AES-GCM", false, ["encrypt","decrypt"]);
+}
+async function create(db, request, input) {
+  if (!validLetter(input)) return invalid();
+  if (!await canSend(db, request.headers.get("CF-Connecting-IP") || "local")) {
+    return reply({error:"limit"}, 429);
+  }
+  const { sender, recipient, note, light } = input;
+  const token = encode(crypto.getRandomValues(new Uint8Array(16)));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const bytes = utf8.encode(JSON.stringify({sender, recipient, note, light}));
+  const sealed = await crypto.subtle.encrypt({name:"AES-GCM", iv}, await keyFor(token), bytes);
+  const expires = Date.now() + 30*24*3600_000;
+  await db.prepare("DELETE FROM letters WHERE id IN (SELECT id FROM letters WHERE expires <= ? LIMIT 100)")
+    .bind(Date.now()).run();
+  await db.prepare(`INSERT INTO letters (id,iv,sealed,expires) VALUES (?,?,?,?)`)
+    .bind(encode(await digest(token)), encode(iv), encode(new Uint8Array(sealed)), expires).run();
+  return reply({ token, expires }, 201);
+}
+
+async function handle(request, db) {
+  const origin = request.headers.get("Origin");
+  if (origin && new URL(request.url).origin !== origin) return reply({error:"origin"}, 403);
+  if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json") return invalid();
+  if (Number(request.headers.get("Content-Length")) > 5000) return invalid();
+  const raw = await request.text();
+  if (raw.length > 5000) return invalid();
+  let input;
+  try { input = JSON.parse(raw); } catch { return invalid(); }
+  if (!input || typeof input !== "object") return invalid();
+  await db.prepare("CREATE TABLE IF NOT EXISTS letters (id TEXT PRIMARY KEY, iv TEXT NOT NULL, sealed TEXT NOT NULL, expires INTEGER NOT NULL)").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS expiration ON letters(expires)").run();
+  const {action, token, lat, lng, direction} = input;
+  if (action === "create") return create(db, request, input);
+  if (!["envelope", "sky", "open"].includes(action)) return invalid();
+  if (typeof token !== "string" || !/^[\w-]{22}$/.test(token)) return missing();
+  const row = await db.prepare("SELECT iv,sealed,expires FROM letters WHERE id=?")
+    .bind(encode(await digest(token))).first();
+  if (!row || row.expires <= Date.now()) return missing();
+  const bytes = await crypto.subtle.decrypt({name:"AES-GCM", iv:decode(row.iv)},await keyFor(token),decode(row.sealed));
+  const {sender,recipient,note,light} = JSON.parse(new TextDecoder().decode(bytes));
+  if (action === "envelope") return reply({sender,light});
+  if (!Number.isFinite(lat) || Math.abs(lat)>90 || !Number.isFinite(lng) || Math.abs(lng)>180) return invalid();
+  const now = Date.now();
+  const sky = skyAt(light,lat,lng,now);
+  if (row.expires <= now) return missing();
+  if (sky.wait) return reply({...sky, next:nextWindow(light,lat,lng,now)});
+  // Revalidate while reading, including at the exact end of a link's lifetime.
+  sky.validFor = Math.min(row.expires-now, 60_000);
+  while (sky.validFor > 1000 && !skyAt(light,lat,lng,now+sky.validFor).target) {
+    sky.validFor = Math.floor(sky.validFor/2);
+  }
+  if (action === "sky") return reply(sky);
+  if (!aligned(direction,sky.target)) return reply({ ...sky, wait:"aim" });
+  return reply({ ...sky, recipient, note });
+}
+
+export async function onRequestPost({request, env}) {
+  try {
+    return await handle(request, env.DB);
+  } catch {
+    // Don't log a request body or a URL that could identify the letter.
+    return reply({error:"service"},503);
+  }
+}

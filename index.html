@@ -2,20 +2,23 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="A letter you can read by the sun or the moon.">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#c3c4ed">
   <title>Afterglow — A letter for you</title>
-  <link rel="icon" href="assets/mark.svg">
-  <link rel="preload" href="assets/dusk.webp" as="image">
-  <link rel="preload" href="assets/moon.webp" as="image">
-  <link rel="preload" href="assets/moon-pocket.webp" as="image">
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="envelope.css">
-  <script defer src="envelope.js"></script>
-  <script defer src="afterglow.js"></script>
+  <link rel="icon" href="/assets/mark.svg">
+  <link rel="preload" href="/assets/dusk.webp" as="image">
+  <link rel="preload" href="/assets/moon.webp" as="image">
+  <link rel="preload" href="/assets/moon-pocket.webp" as="image">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/envelope.css">
+  <script defer src="/envelope.js"></script>
+  <script type="module" src="/afterglow.js"></script>
 </head>
 <body>
   <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l2-2"/></symbol>
     <symbol id="pen" viewBox="0 0 24 24"><path d="m3 21 9-9m-6 6c1-5 1-9 5-12s8-3 10-3c0 3-1 6-3 9h-4l2 2c-2 2-5 3-10 4Z"/></symbol>
     <symbol id="open" viewBox="0 0 24 24"><path d="M2 10l9-7a2 2 0 0 1 2 0l9 7v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2ZM2 10l8 5m12-5-8 5m-11 5 8-6a2 2 0 0 1 2 0l8 6"/></symbol>
     <symbol id="moon" viewBox="0 0 24 24"><path d="M20.9 14.2A9.1 9.1 0 0 1 10 3.2a9.1 9.1 0 1 0 10.9 11Z"/><path d="M17 3v6m-3-3h6"/></symbol>
@@ -33,7 +36,7 @@
     </svg>
   </div>
   <header>
-    <button class="brand" id="home" aria-label="Afterglow, return to sample letter"><img src="assets/mark.svg" alt="" width="42" height="37">Afterglow</button>
+    <button class="brand" id="home" aria-label="Afterglow, return to sample letter"><img src="/assets/mark.svg" alt="" width="42" height="37">Afterglow</button>
     <nav>
       <button id="about" aria-label="How it works"><svg class="icon"><use href="#info"/></svg><span>How it works</span></button>
       <button id="write" class="outlined"><svg class="icon"><use href="#pen"/></svg><span>Write a letter</span></button>
@@ -41,20 +44,33 @@
   </header>
 
   <main>
-    <section id="arrival" aria-labelledby="greeting">
+    <section id="arrival" aria-labelledby="greeting" hidden>
       <h1 id="greeting" tabindex="-1">A letter <em>for you.</em></h1>
       <div class="byline">
         <span>From <b id="by">Mira</b></span>
         <svg viewBox="0 0 28 26" aria-hidden="true"><path d="M14 23C10 17-1 9 3 4c4-5 11 5 11 8 1-4 9-14 12-9 3 5-8 16-12 20l-1-3"/></svg>
       </div>
       <button id="envelope" aria-label="Open the sealed letter">
-        <img id="stationery" src="assets/moon.webp" alt="" width="1200" height="800">
+        <img id="stationery" src="/assets/moon.webp" alt="" width="1200" height="800">
         <svg aria-hidden="true" class="spark"><use href="#star"/></svg>
         <svg aria-hidden="true" class="spark"><use href="#star"/></svg>
         <svg aria-hidden="true" class="spark"><use href="#star"/></svg>
       </button>
       <button class="primary" id="unseal"><svg class="icon"><use href="#open"/></svg>Open letter</button>
       <div class="delivery"><svg class="icon"><use id="lightIcon" href="#moon"/></svg><span id="deliveryText">Sent by moonlight</span></div>
+      <p class="note access" id="access" hidden>Use your location and compass to find the light. You can stay indoors.</p>
+    </section>
+
+    <section id="finder" class="scene" hidden aria-labelledby="findTitle">
+      <h1 id="findTitle" tabindex="-1">Finding the <em>light.</em></h1>
+      <div class="dial" id="dial" aria-hidden="true">
+        <svg class="icon"><use id="skySymbol" href="#moon"/></svg>
+        <span id="needle"><svg viewBox="0 0 24 16"><path d="M2 14 12 3l10 11"/></svg></span>
+      </div>
+      <p id="instruction" role="status"></p>
+      <p id="detail"></p>
+      <button id="retry" class="primary" hidden>Try again</button>
+      <button id="leave" class="under">Back to the envelope</button>
     </section>
 
     <section id="reading" class="scene" aria-labelledby="readTitle" hidden>
@@ -74,6 +90,7 @@
         </div>
         <div class="ray" aria-hidden="true"></div>
       </article>
+      <div id="realign" role="status" hidden></div>
       <div id="lightControls">
         <label for="beam">Slide the moon across the page</label>
         <div class="track">
@@ -83,14 +100,14 @@
         <button id="reveal" class="under">Read the whole letter</button>
       </div>
       <div class="actions" id="readActions" hidden>
-        <button id="again" class="outlined"><svg class="icon"><use href="#back"/></svg>Replay</button>
+        <button id="again" class="outlined"><svg class="icon"><use href="#back"/></svg><span>Replay</span></button>
         <button id="reply" class="primary"><svg class="icon"><use href="#pen"/></svg><span>Write back</span></button>
       </div>
     </section>
 
     <section id="writing" class="scene" hidden aria-labelledby="writeTitle">
       <h1 id="writeTitle" tabindex="-1">Your <em>letter.</em></h1>
-      <form id="writer">
+      <form id="writer" method="post">
         <fieldset>
           <legend class="sr">Choose your light</legend>
           <label><input type="radio" name="light" value="sun"><svg class="icon"><use href="#sun"/></svg>Sunmail</label>
@@ -102,11 +119,28 @@
           <label>From <input type="text" name="sender" aria-label="Your name" maxlength="28" placeholder="your name" required></label>
         </div>
         <div class="actions">
-          <button type="button" class="outlined" id="cancel">Back</button>
-          <button class="primary"><svg class="icon"><use href="#open"/></svg>Preview letter</button>
+          <button class="outlined" id="preview" value="preview">Preview letter</button>
+          <button class="primary" id="seal" value="seal"><svg class="icon"><use href="#link"/></svg>Create link</button>
         </div>
-        <p class="note">Preview only. Your words stay on this page.</p>
+        <p class="note" id="sendNote">Moonmail opens at night when the moon is up.</p>
+        <p class="note">Share a 30-day link with someone you trust.</p>
+        <p id="sendError" role="alert" hidden></p>
+        <button type="button" class="under" id="cancel">Back</button>
       </form>
+    </section>
+
+    <section id="sharing" class="scene" hidden aria-labelledby="shareTitle">
+      <h1 id="shareTitle" tabindex="-1">Sealed <em>for you.</em></h1>
+      <img id="sentEnvelope" src="/assets/moon.webp" width="1200" height="800" alt="">
+      <p id="shareHint"></p>
+      <input id="url" aria-label="Letter link" readonly>
+      <div class="actions">
+        <button class="outlined" id="copy"><svg class="icon"><use href="#link"/></svg>Copy link</button>
+        <button class="primary" id="share">Share letter</button>
+      </div>
+      <p class="note" id="expiry"></p>
+      <p id="copied" role="status"></p>
+      <button class="under" id="another">Write another letter</button>
     </section>
   </main>
   <template id="envelope-parts">
@@ -126,11 +160,12 @@
 
   <dialog id="guide" aria-labelledby="guideTitle">
     <form method="dialog"><button class="close" aria-label="Close"><svg class="icon"><use href="#x"/></svg></button></form>
-    <img src="assets/mark.svg" width="46" alt="">
+    <img src="/assets/mark.svg" width="46" alt="">
     <h2 id="guideTitle">How it works</h2>
-    <p>Break the seal, then slide the light across the paper. Each line will appear as the light passes over it.</p>
-    <p>Feel like writing? Choose Sunmail or Moonmail, write a few words, then preview how the letter opens.</p>
-    <p class="note">Mira’s letter is a sample. This preview doesn’t send or save letters.</p>
+    <p>Write a letter and share its link. Sunmail opens by day. Moonmail waits for night and a moon above the horizon.</p>
+    <p>On your phone, tap the seal and allow location and compass access. Turn until the screen faces the light. It works indoors, too. Never look directly at the sun.</p>
+    <p>Turn away and the ink fades. Each link lasts 30 days. Anyone with the link can try to open it.</p>
+    <p class="note">We use your approximate location to check the sky without saving it. Mira’s sample and your own previews use a slider.</p>
     <form method="dialog"><button class="primary">Got it</button></form>
   </dialog>
 </body>

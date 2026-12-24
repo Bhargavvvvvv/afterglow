@@ -1,0 +1,179 @@
+import { screenDirection, separation, tolerance, wrap } from "./direction.js";
+
+export async function api(action, data = {}) {
+  const response = await fetch("/api/letters", {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ ...data, action }),
+    signal: AbortSignal.timeout(15000)
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error);
+  return result;
+}
+
+export function hint(light) {
+  return light === "sun" ? "Sunmail opens while the sun is up." : "Moonmail opens at night when the moon is up.";
+}
+
+function locate() {
+  return new Promise((resolve,reject) => {
+    if (!navigator.geolocation) return reject(new Error("location"));
+    navigator.geolocation.getCurrentPosition(({coords}) => {
+      resolve({ lat: +coords.latitude.toFixed(2), lng: +coords.longitude.toFixed(2) });
+    }, () => reject(new Error("location")), {timeout:15000,maximumAge:60000});
+  });
+}
+
+// Ask from a tap for iOS. Android supplies absolute readings separately.
+async function allowMotion() {
+  try {
+    const sensor = window.DeviceOrientationEvent;
+    if (sensor?.requestPermission) return (await sensor.requestPermission(true)) === "granted";
+    return Boolean(sensor);
+  } catch {
+    return false;
+  }
+}
+
+export function guidance(direction, target) {
+  const turn = wrap(target.azimuth - direction.azimuth + 180) - 180;
+  const tilt = target.altitude - direction.altitude;
+  if (direction.altitude > 82 || direction.altitude < 0) {
+    return {text: "Hold the phone upright first", turn:0};
+  }
+  if (Math.abs(turn)*Math.cos(target.altitude*Math.PI/180) > Math.max(10, Math.abs(tilt))) {
+    return {text: "Turn " + (turn > 0 ? "right " : "left ") + Math.round(Math.abs(turn)) + "°", turn};
+  }
+  return {text: tilt > 0 ? "Tilt the screen up" : "Hold the phone more upright", turn};
+}
+
+const failures = {
+  missing: ["Letter unavailable", "This link has expired or is incomplete. Ask the sender for a new one."],
+  location: ["Location needed", "Allow location for this site in your browser settings, then try again."],
+  motion: ["Compass needed", "Open the link in Safari on iPhone or Chrome on Android. Allow motion and orientation in your browser settings."],
+  compass: ["No compass reading", "Try Safari on iPhone or Chrome on Android. Move away from magnets and slowly trace a figure eight with your phone."],
+  network: ["Can’t reach the sky", "Check your connection and try again."]
+};
+
+export function findLight(token, light, view) {
+  let location, target, direction, tick, refresh, validUntil = 0;
+  let lastReading = 0, heldSince = 0, opened = false, opening = false, stopped = false;
+  const safety = light === "sun" ? "Keep your back to the sun. Never look directly at it." : "Keep the screen facing you. Turn with your phone to catch the moonlight.";
+
+  function stop() {
+    stopped = true;
+    clearTimeout(refresh);
+    clearInterval(tick);
+    window.removeEventListener("deviceorientationabsolute", sense);
+    window.removeEventListener("deviceorientation", sense);
+    document.removeEventListener("visibilitychange", hide);
+    window.removeEventListener("pagehide", hide);
+  }
+  function hide() {
+    if (!stopped) {
+      stop();
+      view.pause();
+    }
+  }
+  function fail(reason) {
+    if (stopped) return;
+    stop();
+    view.problem(...(failures[reason] || failures.network),reason === "missing");
+  }
+  function update(sky, start) {
+    if (stopped) return false;
+    clearTimeout(refresh);
+    if (!sky.target) {
+      stop();
+      const reason = {
+        night: "The sun has set here.",
+        day: "It’s still daylight here.",
+        moonDown: "The moon is below the horizon."
+      }[sky.wait];
+      const next = sky.next ? "Try around " + new Date(sky.next).toLocaleString(undefined,
+        {weekday:"long", hour:"numeric", minute:"2-digit"}) + "." : hint(light);
+      view.problem(reason,next,false);
+      return false;
+    }
+    target = sky.target;
+    validUntil = start + sky.validFor;
+    refresh = setTimeout(checkSky, Math.max(1000, sky.validFor - 2500));
+    return true;
+  }
+  async function checkSky() {
+    const start = performance.now();
+    try {
+      return update(await api("sky", {token, ...location}), start);
+    } catch (e) { fail(e.message); }
+  }
+  function sense(e) {
+    const next = screenDirection(e);
+    if (!next) {
+      if (Number.isFinite(e.webkitCompassHeading)) direction = null;
+      return;
+    }
+    direction = next;
+    lastReading = performance.now();
+  }
+  function facing() {
+    return direction && performance.now() < validUntil && separation(direction,target) <= tolerance;
+  }
+  async function open() {
+    opening = true;
+    const start = performance.now();
+    try {
+      const result = await api("open", {token, ...location, direction});
+      if (stopped) return;
+      if (result.wait === "aim") {
+        target = result.target;
+        heldSince = 0;
+        return;
+      }
+      if (!update(result,start) || !facing()) return;
+      opened = true;
+      view.open(result);
+    } catch (e) { fail(e.message); }
+    finally { opening = false; }
+  }
+  function follow() {
+    if (stopped || !target) return;
+    const now = performance.now();
+    if (now - lastReading > 8000) return fail("compass");
+    if (!direction) {
+      heldSince = 0;
+      if (opened) view.ink(false, "Waiting for your compass…");
+      return;
+    }
+    const {text,turn} = guidance(direction,target);
+    const near = facing();
+    const message = now >= validUntil ? "Checking the sky…" : text;
+    if (opened) {
+      view.ink(near, message);
+      return;
+    }
+    if (!near) heldSince = 0;
+    else if (!heldSince) heldSince = now;
+    view.aim(near ? "Hold still…" : message, turn, near, safety);
+    if (near && !opening && now-heldSince >= 750) open();
+  }
+  async function start() {
+    try {
+      const allowed = await allowMotion();
+      if (stopped) return;
+      location = await locate();
+      if (stopped || !(await checkSky())) return;
+      if (!allowed) return fail("motion");
+      lastReading = performance.now();
+      window.addEventListener("deviceorientationabsolute", sense);
+      window.addEventListener("deviceorientation", sense);
+      document.addEventListener("visibilitychange", hide);
+      window.addEventListener("pagehide", hide);
+      if (document.hidden) return hide();
+      view.aim("Waiting for your compass…",0,false,safety);
+      tick = setInterval(follow,80);
+    } catch (e) { fail(e.message); }
+  }
+  start();
+  return stop;
+}
