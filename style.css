@@ -27,17 +27,28 @@ h1:focus{outline:none}
 .sr,input[type=radio] {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .icon {width:1.28em;height:1.28em;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .sky,.sky::before,#stars {position:fixed;inset:0;pointer-events:none}
-.sky {z-index:-1;background:#dfc5de url(assets/dusk.webp) center bottom / 100% 100% no-repeat;isolation:isolate}
+.sky {
+  --sky-fade:1.65s cubic-bezier(.37,0,.36,1);
+  z-index:-1;background:#dfc5de url(assets/dusk.webp) center bottom / 100% 100% no-repeat;isolation:isolate;
+}
 /* Fade the warm sky over dusk without rotating through other hues. */
 .sky::before {
   content:"";background:inherit;
   filter:sepia(.44) saturate(1.6) hue-rotate(-34deg) brightness(1.04);
-  opacity:0;transition:opacity .5s ease-in-out;
+  opacity:0;transition:opacity var(--sky-fade);
 }
 .day .sky::before {opacity:1}
-.orb {position:absolute;top:18%;right:19%;width:clamp(54px,5vw,90px);fill:#fff6e3;filter:drop-shadow(0 0 14px #fff3e7)}
-.orb circle, .day .orb path {display:none}
-.day .orb circle {display:block}
+.orb {
+  position:absolute;top:18%;right:19%;width:clamp(54px,5vw,90px);
+  fill:#fff6e3;filter:drop-shadow(0 0 14px #fff3e7);
+  transition:filter var(--sky-fade);
+}
+.day .orb {filter:drop-shadow(0 0 18px #ffdf97)}
+/* Let the crescent fill in as the stars recede, ahead of the landscape. */
+#phase circle {transition:transform 1.15s cubic-bezier(.37,0,.36,1)}
+.day #phase circle {transform:translate(34px,-34px)}
+#stars {transition:opacity var(--sky-fade)}
+.day #stars {opacity:0;transition-duration:.85s}
 #stars svg,.spark {position:absolute;color:#fffdeb;filter:drop-shadow(0 0 5px #fff9dd);pointer-events:none}
 #stars svg {height:auto;aspect-ratio:5/6}
 #stars svg:nth-child(3n),.spark {animation:glint 4.8s ease-in-out infinite alternate}
@@ -178,7 +189,8 @@ dialog .primary {margin-top:10px}
   #paper {--salute:57px;margin:20px auto}
   .postage {width:44px;height:56px}
   .postmark {width:45px;left:-28px}
-  body:has(.scene:not([hidden])) .orb {display:none}
+  body:has(.scene:not([hidden],#writing)) .orb {display:none}
+  body:has(#writing:not([hidden])) .orb {top:max(13svh,var(--nav));right:6%;width:clamp(32px,10vw,44px)}
   #stars svg:nth-child(3n+1) {display:none}
   #salutation {font-size:1.05em;max-width:74%}
 }

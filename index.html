@@ -31,8 +31,11 @@
   <div class="sky" aria-hidden="true">
     <div id="stars"></div>
     <svg class="orb" viewBox="0 0 90 90">
-      <path d="M64 12A35 35 0 1 0 81 63 32 32 0 0 1 64 12Z"/>
-      <circle cx="45" cy="45" r="33"/>
+      <mask id="phase">
+        <rect width="90" height="90" fill="white"/>
+        <circle cx="62" cy="31" r="32" fill="black"/>
+      </mask>
+      <circle cx="45" cy="45" r="34" mask="url(#phase)"/>
     </svg>
   </div>
   <header>
