@@ -93,6 +93,27 @@ for (const light of ["sun","moon"]) test(light + " letter stays sealed until bot
   await send("open",{...ok,direction:sky.target},404);
 });
 
+test("samples and drafts use the same sky without reading or creating a letter", async t => {
+  t.mock.timers.enable({apis:["Date"], now:date});
+  const {db,send} = mailbox();
+  for (const light of ["sun","moon"]) {
+    const here = light === "sun" ? day : night;
+    const elsewhere = light === "sun" ? night : day;
+    const result = await send("preview",{light,...here});
+    assert.deepEqual(result,{...skyAt(light,here.lat,here.lng,date),validFor:60000});
+    const wait = await send("preview",{light,...elsewhere});
+    assert.equal(wait.wait,light === "sun" ? "night" : "day");
+    assert.ok(wait.next > date && !wait.target);
+  }
+  await send("preview",{light:"moon",lat:null,lng:45},400);
+  await send("preview",{light:"stars",...day},400);
+  assert.equal(db.prepare("SELECT name FROM sqlite_master WHERE name='letters'").get(),undefined);
+  const {token} = await send("create",letter,201);
+  const sky = await send("preview",{token,...day,light:"sun"});
+  assert.ok(sky.target && !sky.note && !sky.recipient);
+  assert.equal((await send("open",{token,...day,light:"sun",direction:sky.target})).wait,"day");
+});
+
 test("reject malformed letters and limit bulk creation",async () => {
   const {send} = mailbox();
   for (const invalid of [{light:"stars"},{note:" "},{note:"a".repeat(481)},{sender:1}]) {

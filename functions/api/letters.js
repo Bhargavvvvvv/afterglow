@@ -52,6 +52,22 @@ async function create(db, request, input) {
   return reply({ token, expires }, 201);
 }
 
+function validLocation(lat, lng) {
+  return Number.isFinite(lat) && Math.abs(lat)<=90 && Number.isFinite(lng) && Math.abs(lng)<=180;
+}
+
+function currentSky(light, lat, lng, expires = Infinity) {
+  const now = Date.now();
+  const sky = skyAt(light,lat,lng,now);
+  if (sky.wait) return {...sky, next:nextWindow(light,lat,lng,now)};
+  // Revalidate while reading, including at the exact end of a link's lifetime.
+  sky.validFor = Math.min(expires-now, 60_000);
+  while (sky.validFor > 1000 && !skyAt(light,lat,lng,now+sky.validFor).target) {
+    sky.validFor = Math.floor(sky.validFor/2);
+  }
+  return sky;
+}
+
 async function handle(request, db) {
   const origin = request.headers.get("Origin");
   if (origin && new URL(request.url).origin !== origin) return reply({error:"origin"}, 403);
@@ -62,9 +78,14 @@ async function handle(request, db) {
   let input;
   try { input = JSON.parse(raw); } catch { return invalid(); }
   if (!input || typeof input !== "object") return invalid();
+  const {action, token, lat, lng, direction} = input;
+  // The sample and unsent drafts only need sky coordinates, never a stored letter.
+  if (action === "preview") {
+    if (!["sun","moon"].includes(input.light) || !validLocation(lat,lng)) return invalid();
+    return reply(currentSky(input.light,lat,lng));
+  }
   await db.prepare("CREATE TABLE IF NOT EXISTS letters (id TEXT PRIMARY KEY, iv TEXT NOT NULL, sealed TEXT NOT NULL, expires INTEGER NOT NULL)").run();
   await db.prepare("CREATE INDEX IF NOT EXISTS expiration ON letters(expires)").run();
-  const {action, token, lat, lng, direction} = input;
   if (action === "create") return create(db, request, input);
   if (!["envelope", "sky", "open"].includes(action)) return invalid();
   if (typeof token !== "string" || !/^[\w-]{22}$/.test(token)) return missing();
@@ -74,17 +95,10 @@ async function handle(request, db) {
   const bytes = await crypto.subtle.decrypt({name:"AES-GCM", iv:decode(row.iv)},await keyFor(token),decode(row.sealed));
   const {sender,recipient,note,light} = JSON.parse(new TextDecoder().decode(bytes));
   if (action === "envelope") return reply({sender,light});
-  if (!Number.isFinite(lat) || Math.abs(lat)>90 || !Number.isFinite(lng) || Math.abs(lng)>180) return invalid();
-  const now = Date.now();
-  const sky = skyAt(light,lat,lng,now);
-  if (row.expires <= now) return missing();
-  if (sky.wait) return reply({...sky, next:nextWindow(light,lat,lng,now)});
-  // Revalidate while reading, including at the exact end of a link's lifetime.
-  sky.validFor = Math.min(row.expires-now, 60_000);
-  while (sky.validFor > 1000 && !skyAt(light,lat,lng,now+sky.validFor).target) {
-    sky.validFor = Math.floor(sky.validFor/2);
-  }
-  if (action === "sky") return reply(sky);
+  if (!validLocation(lat,lng)) return invalid();
+  const sky = currentSky(light,lat,lng,row.expires);
+  if (row.expires <= Date.now()) return missing();
+  if (sky.wait || action === "sky") return reply(sky);
   if (!aligned(direction,sky.target)) return reply({ ...sky, wait:"aim" });
   return reply({ ...sky, recipient, note });
 }

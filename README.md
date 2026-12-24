@@ -13,7 +13,7 @@ Tap the wax seal to unfold a blank sheet. Allow location and compass access on y
 
 - **Sunmail** opens when the sun is up. Keep your back to the sun.
 - **Moonmail** opens after sunset while the moon is above your horizon.
-- **Mira’s sample and sender previews** use a slider so you can try them on any device.
+- **Mira’s sample and sender previews** use the same phone alignment and day or night rules. Previewing a draft keeps its text on your device.
 
 ## Run locally
 

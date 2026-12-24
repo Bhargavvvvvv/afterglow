@@ -92,36 +92,11 @@ h1 em {font-weight:400;letter-spacing:-.025em}
 .scene h1, h2 {font-size:clamp(52px,min(6vw,8svh),76px)}
 .sheet,dialog {background:var(--paper);color:#302944;box-shadow:0 4px 5px #44294a19,0 20px 46px #33194729}
 .sheet {text-align:left;position:relative;font:450 27px/1.26 var(--hand);padding:clamp(24px,3.5vw,48px);border-radius:3px}
-#paper {overflow:hidden;--progress:0%;margin:30px 0;isolation:isolate;touch-action:pan-y pinch-zoom;cursor:ew-resize}
-/* Keep the slider within reach until the full letter is revealed. */
-#reading:not(.done) #paper {
-  max-height:max(210px,calc(100svh - var(--nav) - 330px));
-  grid-template-rows:auto minmax(0,1fr);
-}
-#reading.done #paper {cursor:auto}
-#paper::before {content:"";position:absolute;inset:0;background:#e1e2fb;z-index:-1;transition:opacity 1s}
-.day #paper::before {background:#ffdfc8}
-#reading.done #paper::before {opacity:0}
+#paper {overflow:hidden;margin:30px 0;isolation:isolate}
+#paper::before {content:"";position:absolute;inset:0;background:var(--stock);z-index:-1}
 .words {overflow-wrap:anywhere}
-#reading:not(.done) .words {
-  min-height:0;overflow:hidden;
-  mask-image:linear-gradient(90deg,black calc(var(--progress) - 5%),transparent var(--progress)),
-    linear-gradient(black calc(100% - 18px),transparent);
-  mask-composite:intersect;
-}
 .words p+p {margin-top:18px}
 #signature {text-align:right}
-.ray {position:absolute;top:-30%;bottom:-30%;pointer-events:none;width:50%;left:var(--progress);transform:translateX(-50%) rotate(9deg);background:linear-gradient(90deg,transparent,#fffde8cb,transparent);mix-blend-mode:soft-light}
-.done .ray {display:none}
-.done .words {animation:arrive .45s var(--ease)}
-#lightControls label {font-size:16px}
-.track {position:relative;width:min(315px,86%);height:44px;margin:12px auto}
-#beam {cursor:ew-resize;appearance:none;width:100%;height:100%;background:transparent;margin:0;border-radius:44px}
-#beam::-webkit-slider-runnable-track {height:3px;background:#514264ad;border-radius:8px}
-#beam::-moz-range-track {height:3px;background:#514264ad}
-#beam::-webkit-slider-thumb {appearance:none;width:42px;height:42px;margin-top:-20px}
-#beam::-moz-range-thumb {opacity:0;width:42px;height:42px}
-.knob {display:grid;place-items:center;background:var(--ink);color:white;position:absolute;top:1px;left:0;width:42px;height:42px;pointer-events:none;border-radius:50%}
 .under {font-size:14px;text-decoration:underline;text-underline-offset:4px}
 .actions {justify-content:center;gap:15px;flex-wrap:wrap}
 .actions .outlined {min-height:54px}
@@ -206,8 +181,6 @@ dialog .primary {margin-top:10px}
 .day .postage::after {background:linear-gradient(#f87f359e,#ffa62910),url(assets/dusk.webp) center/cover}
 #reading {--stock:linear-gradient(135deg,#d9dbf8,#f4f0ff 55%,#dddff4)}
 .day #reading {--stock:linear-gradient(135deg,#ffd6b9,#fff0d9 55%,#ffdec6)}
-#reading #paper::before {background:var(--stock)}
-.ray {mix-blend-mode:normal;z-index:-1;transform:translateX(-50%);background:linear-gradient(90deg,transparent,#fffceec9,transparent)}
 .byline {max-width:85vw}
 @media (max-width:640px) {
   #paper {--salute:57px;margin:20px auto}
@@ -265,38 +238,37 @@ body:has(#reading:not([hidden])) .orb {opacity:.55}
 #needle {display:none;position:absolute;inset:0}
 #needle svg {width:13px;position:absolute;top:-6px;left:calc(50% - 6.5px);stroke:currentColor;fill:var(--ink)}
 .tracking:not(.near) #needle {display:block}
-#reading.shared #paper {touch-action:auto;min-height:clamp(245px,40svh,380px);grid-template-rows:auto 1fr;--ink:0}
-.shared #message {animation:none}
-.shared #salutation {opacity:clamp(0,calc(var(--ink) * 1.8),1)}
-#reading.shared #paper::before {opacity:calc(1 - var(--ink))}
-.shared #paper :is(#salutation,#message,#signature),#reading.shared #paper::before {transition:opacity .12s linear}
-.shared.away #paper :is(#salutation,#message),#reading.shared.away #paper::before {transition:opacity .38s ease-out}
-.shared:not(.legible) #paper {user-select:none;pointer-events:none}
-.shared #reply:disabled {display:none}
-.opening .shared #readActions {visibility:hidden}
+#reading #paper {min-height:clamp(245px,40svh,380px);grid-template-rows:auto 1fr;--ink:0}
+#reading #salutation {opacity:clamp(0,calc(var(--ink) * 1.8),1)}
+#reading #paper::before {opacity:calc(1 - var(--ink))}
+#reading #paper :is(#salutation,#message,#signature),#reading #paper::before {transition:opacity .12s linear}
+#reading.away #paper :is(#salutation,#message),#reading.away #paper::before {transition:opacity .38s ease-out}
+#reading:not(.legible) #paper {user-select:none;pointer-events:none}
+#reading #reply:disabled {display:none}
+.opening #readActions {visibility:hidden}
 .opening #paper :is(#message,#salutation) {opacity:0}
 @media (prefers-reduced-motion:reduce) {
-  .shared #paper :is(#salutation,#message,#signature),#reading.shared #paper::before {transition:opacity .1s linear!important}
+  #reading #paper :is(#salutation,#message,#signature),#reading #paper::before {transition:opacity .1s linear!important}
 }
 @media (max-width:440px) {
   #writer .actions {gap:10px}
   #writer .actions button {padding:0 15px;gap:7px;font-size:15px}
   #writer .sheet {margin-bottom:20px}
-  #arrival:has(.access:not([hidden])) {padding-bottom:32px}
+  #arrival {padding-bottom:32px}
 }
 @media (max-width:640px) and (max-height:720px) {
   /* Soften the dark shoreline behind instructions on short phones. */
-  body:has(.scene:not([hidden]),#access:not([hidden])) .sky::after {
+  body:has(.scene:not([hidden]),#arrival:not([hidden])) .sky::after {
     content:"";position:absolute;inset:78% 0 0;
     background:linear-gradient(transparent,#ffe7dac4);
   }
-  #arrival:has(.access:not([hidden])) #envelope {width:min(74vw,44svh);margin:24px 0 28px}
+  #arrival #envelope {width:min(74vw,44svh);margin:24px 0 28px}
   #writer fieldset {padding-block:14px}
   #writer .sheet {padding-block:20px;margin-bottom:16px}
   #writer textarea {height:5.1em}
   #sentEnvelope {width:min(56vw,30svh);margin:16px auto 20px}
   #url {margin:14px auto}
-  #reading.shared #paper {min-height:clamp(170px,32svh,230px)}
+  #reading #paper {min-height:clamp(170px,32svh,230px)}
 }
 @media(max-width:350px) {
   #writer .actions button {padding:0 12px;font-size:14px}
@@ -338,19 +310,19 @@ body:has(#reading:not([hidden])) .orb {opacity:.55}
 }
 .postage .icon {transition:filter .22s}
 [data-lit] .postage .icon {filter:drop-shadow(0 0 3px #fff)}
-.shared #bodyText {
+#reading #bodyText {
   mask-image:linear-gradient(170deg,black 32%,#000c 42%,#0003 58%,#0001 68%);
   mask-size:100% 320%;
   mask-position:0 calc((1 - var(--ink)) * 100%);
   transition:mask-position .17s linear;
 }
-.shared.away #bodyText {transition-duration:.42s}
-.shared #message {opacity:clamp(0,calc((var(--ink) - .03) * 1.72),1)}
-.shared #signature {opacity:clamp(0,calc((var(--ink) - .68) * 3.125),1)}
+#reading.away #bodyText {transition-duration:.42s}
+#reading #message {opacity:clamp(0,calc((var(--ink) - .03) * 1.72),1)}
+#reading #signature {opacity:clamp(0,calc((var(--ink) - .68) * 3.125),1)}
 #needle {transition:transform .2s ease-out}
 .dial {transition:background .3s ease-out,box-shadow .3s ease-out}
 .dial.near {box-shadow:0 2px 14px #fff6df99}
 @media (prefers-reduced-motion:reduce) {
-  .shared #bodyText {mask-image:none}
+  #reading #bodyText {mask-image:none}
   #paper .reflection {display:none}
 }

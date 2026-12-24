@@ -23,7 +23,7 @@
 .fold-leaf .fold-leaf {backface-visibility:hidden}
 .paper-lift {perspective:1600px;perspective-origin:50% var(--panel,50%)}
 .paper-lift #paper {position:relative;z-index:1}
-.opening :is(#readTitle,#lightControls,#lightGuide) {opacity:0}
+.opening :is(#readTitle,#lightGuide) {opacity:0}
 #envelope:active {transform:none}
 #envelope:active #stationery {
   transform:rotate(-3deg) scale(.978);

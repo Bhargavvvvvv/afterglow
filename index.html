@@ -61,7 +61,7 @@
       </button>
       <button class="primary" id="unseal"><svg class="icon"><use href="#open"/></svg>Open letter</button>
       <div class="delivery"><svg class="icon"><use id="lightIcon" href="#moon"/></svg><span id="deliveryText">Sent by moonlight</span></div>
-      <p class="note access" id="access" hidden>Use your location and compass to find the light. You can stay indoors.</p>
+      <p class="note access" id="access">Open on your phone and allow location and compass access. You can stay indoors.</p>
     </section>
 
     <section id="finder" class="scene" hidden aria-labelledby="findTitle">
@@ -83,13 +83,12 @@
         <div class="reflection" aria-hidden="true"></div>
         <div class="paper-ridge" aria-hidden="true"></div>
         <p id="salutation"></p>
-        <div class="words" id="message" aria-hidden="true">
+        <div class="words" id="message">
           <p id="bodyText"></p>
           <p id="signature"></p>
         </div>
-        <div class="ray" aria-hidden="true"></div>
       </article>
-      <div id="lightGuide" hidden>
+      <div id="lightGuide">
         <div class="dial" id="dial" aria-hidden="true">
           <svg class="icon"><use id="skySymbol" href="#moon"/></svg>
           <span id="needle"><svg viewBox="0 0 24 16"><path d="M2 14 12 3l10 11"/></svg></span>
@@ -98,16 +97,8 @@
         <p id="detail"></p>
         <button id="retry" class="primary" hidden>Try again</button>
       </div>
-      <div id="lightControls">
-        <label for="beam">Slide the moon across the page</label>
-        <div class="track">
-          <input type="range" min="0" max="100" value="0" id="beam" aria-label="Move the light to reveal the letter">
-          <span class="knob"><svg class="icon"><use id="knobIcon" href="#moon"/></svg></span>
-        </div>
-        <button id="reveal" class="under">Read the whole letter</button>
-      </div>
-      <div class="actions" id="readActions" hidden>
-        <button id="again" class="outlined"><svg class="icon"><use href="#back"/></svg><span>Replay</span></button>
+      <div class="actions" id="readActions">
+        <button id="again" class="outlined"><svg class="icon"><use href="#back"/></svg>Close</button>
         <button id="reply" class="primary"><svg class="icon"><use href="#pen"/></svg><span>Write back</span></button>
       </div>
     </section>
@@ -178,7 +169,7 @@
     <p>Write a letter and share its link. Sunmail opens by day. Moonmail waits for night and a moon above the horizon.</p>
     <p>Tap the seal to unfold a blank letter. Allow location and compass access, then hold your screen facing the light. The ink appears over a few seconds. You can stay indoors. Never look directly at the sun.</p>
     <p>Turn away and the ink fades. Each link lasts 30 days. Anyone with the link can try to open it.</p>
-    <p class="note">We use your approximate location to check the sky without saving it. Mira’s sample and your own previews use a slider.</p>
+    <p class="note">We use your approximate location to check the sky without saving it. The sample and your previews use the same phone motion.</p>
     <form method="dialog"><button class="primary">Got it</button></form>
   </dialog>
 </body>

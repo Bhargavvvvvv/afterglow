@@ -17,7 +17,6 @@ const sample = {
 };
 let letter = sample;
 const writer = $("writer");
-const beam = $("beam");
 const reading = $("reading");
 const arrival = $("arrival");
 
@@ -41,13 +40,11 @@ function show(screen, title) {
 function clearReading() {
   extend?.cancel();
   paper.removeAttribute("aria-hidden");
-  reading.classList.remove("shared","away","done","legible");
+  reading.classList.remove("away","legible");
   paper.style.removeProperty("--ink");
   reflect(null);
   $("needle").style.removeProperty("transform");
   for (const id of ["salutation","bodyText","signature"]) $(id).textContent = "";
-  $("lightGuide").hidden = true;
-  $("message").setAttribute("aria-hidden","true");
 }
 
 function reset() {
@@ -64,31 +61,8 @@ function showEnvelope(next) {
   $("by").textContent = letter.sender;
   prepareEnvelope(letter.light);
   $("deliveryText").textContent = (preview ? "Preview by " : letter === sample ? "Sample by " : "Sent by ") + letter.light + "light";
-  for (const id of ["lightIcon", "knobIcon","skySymbol"]) $(id).setAttribute("href", "#" + letter.light);
-  $("access").hidden = letter !== received;
-  $("access").textContent = "Open on your phone and allow location and compass access. You can stay indoors.";
+  for (const id of ["lightIcon","skySymbol"]) $(id).setAttribute("href", "#" + letter.light);
   show(arrival, "greeting");
-}
-
-function illuminate(value) {
-  if (letter === received) return;
-  const progress = Math.max(0, Math.min(100, Math.round(value)));
-  beam.value = progress;
-  $("salutation").style.opacity = Math.min(1,progress/20);
-  $("salutation").setAttribute("aria-hidden",String(!progress));
-  paper.style.setProperty("--progress", progress + "%");
-  reflect(progress && progress < 100 ? {x:(progress-50)/90,y:-.09,distance:0} : null);
-  $("lightControls").querySelector(".knob").style.left =
-    "calc(" + progress + "% - " + (42 * progress / 100) + "px)";
-  if (progress === 100) {
-    reading.classList.add("done");
-    $("message").removeAttribute("aria-hidden");
-    $("lightControls").hidden = true;
-    $("readActions").hidden = false;
-    nameLight();
-    $("readTitle").focus({preventScroll:true});
-    window.scrollTo(0,0);
-  }
 }
 
 function nameLight() {
@@ -96,7 +70,7 @@ function nameLight() {
 }
 
 let extend;
-function writeInk(content) {
+function writeInk(content = letter) {
   const height = paper.offsetHeight;
   $("salutation").textContent = content.recipient === "you" ? "Hey you," : "Dear " + content.recipient + ",";
   $("bodyText").textContent = content.note;
@@ -156,11 +130,11 @@ const view = {
       return;
     }
     reset();
-    prepareSheet(true);
+    prepareSheet();
     guide(message,detail);
     $("retry").hidden = false;
   },
-  pause() { showEnvelope(received); },
+  pause() { showEnvelope(letter); },
   aim(message,turn,near,safety) { guide(message,safety,turn,near); },
   writeInk,
   light: reflect,
@@ -169,38 +143,21 @@ const view = {
 
 function startFinding(settled) {
   $("retry").hidden = true;
-  guide("Finding the " + received.light + "…","Allow location and compass access on your phone.");
-  stopTracking = findLight(token,received.light,view,settled);
+  guide("Finding the " + letter.light + "…","Allow location and compass access on your phone.");
+  stopTracking = findLight(letter === received ? token : null,letter.light,view,settled);
 }
 
-function prepareSheet(shared) {
+function prepareSheet() {
   clearReading();
-  $("salutation").removeAttribute("style");
-  $("salutation").removeAttribute("aria-hidden");
   paper.querySelector(".postage use").setAttribute("href","#" + letter.light);
-  $("lightControls").hidden = shared;
-  $("lightGuide").hidden = !shared;
-  $("readActions").hidden = !shared;
-  $("reply").disabled = false;
   $("reply").querySelector("span").textContent = preview ? "Edit letter" : "Write back";
-  $("again").querySelector("span").textContent = shared ? "Close" : "Replay";
-  if (shared) {
-    reading.classList.add("shared","done");
-    nameLight();
-    $("message").removeAttribute("aria-hidden");
-    ink(0);
-  } else {
-    $("readTitle").innerHTML = "Find the <em>light.</em>";
-    $("lightControls").querySelector("label").textContent = "Slide the " + letter.light + " across the page";
-    writeInk(letter);
-    illuminate(0);
-  }
+  nameLight();
+  ink(0);
 }
 
 function openLetter() {
   if (arrival.hidden || arrival.inert) return;
-  const shared = letter === received;
-  prepareSheet(shared);
+  prepareSheet();
   // Start the permission request in the tap gesture on iOS, but never let
   // a fast sensor or network response populate the sheet during its flight.
   const settled = new Promise(resolve => {
@@ -209,7 +166,7 @@ function openLetter() {
       resolve();
     });
   });
-  if (shared) startFinding(settled);
+  startFinding(settled);
 }
 
 function unavailable(message,missing) {
@@ -255,8 +212,7 @@ $("about").onclick = () => $("guide").showModal();
 $("home").onclick = home;
 $("cancel").onclick = () => showEnvelope(letter);
 $("again").onclick = () => {
-  // Replay takes previews back immediately. A real letter folds shut.
-  if (letter !== received || reducedMotion.matches || scrollY > 24) {
+  if (reducedMotion.matches || scrollY > 24) {
     showEnvelope(letter);
     return;
   }
@@ -283,22 +239,6 @@ $("reply").onclick = () => {
   if (!preview && !writer.elements.recipient.value) writer.elements.recipient.value = letter.sender;
   compose();
 };
-beam.oninput = () => illuminate(+beam.value);
-$("reveal").onclick = () => illuminate(100);
-function followLight(event) {
-  if (reading.classList.contains("done") || letter === received) return;
-  const bounds = paper.getBoundingClientRect();
-  illuminate(100 * ((event.clientX - bounds.left) / bounds.width - .05) / .9);
-}
-paper.onpointerdown = event => {
-  if (reading.classList.contains("done")) return;
-  paper.setPointerCapture(event.pointerId);
-  followLight(event);
-};
-paper.onpointermove = event => {
-  if (paper.hasPointerCapture(event.pointerId)) followLight(event);
-};
-
 function setLight() {
   const light = writer.elements.light.value;
   document.body.classList.toggle("day", light === "sun");

@@ -112,7 +112,9 @@ export function findLight(token, light, view, settled) {
   async function checkSky() {
     const start = performance.now();
     try {
-      return update(await api("sky", {token, ...location}), start);
+      const sky = token ? await api("sky", {token, ...location})
+        : await api("preview", {light, ...location});
+      return update(sky, start);
     } catch (e) { fail(e.message); }
   }
   function sense(e) {
@@ -128,6 +130,12 @@ export function findLight(token, light, view, settled) {
     return direction && performance.now() < validUntil && separation(direction,target) <= tolerance;
   }
   async function open() {
+    if (!token) {
+      // Only a local sample or draft can enter here, after the same hold.
+      opened = true;
+      view.writeInk();
+      return;
+    }
     opening = true;
     const start = performance.now();
     try {
