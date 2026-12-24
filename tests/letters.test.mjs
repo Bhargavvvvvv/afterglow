@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { screenDirection, separation } from "../direction.js";
+import { screenDirection, separation, lightOnScreen } from "../direction.js";
 import { skyAt, nextWindow, aligned } from "../server/sky.js";
 import { inkLevel } from "../delivery.js";
 import { onRequestPost } from "../functions/api/letters.js";
@@ -105,4 +105,16 @@ test("reject malformed letters and limit bulk creation",async () => {
 
 test("ink develops gradually over four seconds of alignment", () => {
   assert.deepEqual([0,1000,2000,3000,4000,8000].map(inkLevel),[0,.25,.5,.75,1,1]);
+});
+
+test("the light tracks the screen across north, tilt and landscape rotation", () => {
+  const facing = {azimuth:359,altitude:35,roll:0};
+  const center = lightOnScreen(facing, facing);
+  assert.ok(Math.hypot(center.x, center.y) < 1e-8);
+  const east = lightOnScreen(facing, {azimuth:1,altitude:35});
+  assert.ok(east.distance < 2 && east.x < 0 && east.x > -.04);
+  const high = lightOnScreen(facing, {azimuth:359,altitude:55});
+  assert.ok(high.y < 0 && Math.abs(high.x) < 1e-8);
+  const landscape = lightOnScreen(facing, {azimuth:359,altitude:55}, 90);
+  assert.ok(Math.abs(landscape.x-high.y) < 1e-8 && Math.abs(landscape.y) < 1e-8);
 });

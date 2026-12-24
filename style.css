@@ -164,7 +164,9 @@ dialog .primary {margin-top:10px}
 .postage .icon {height:23px;margin-bottom:8px}
 .postmark {position:absolute;width:60px;left:-42px;top:52%;stroke:#45375390;stroke-width:1.5;fill:none;transform:rotate(-14deg)}
 .day .postage::after {background:linear-gradient(#f87f359e,#ffa62910),url(assets/dusk.webp) center/cover}
-#paper::before {background:linear-gradient(135deg,#d9dbf8,#f4f0ff 55%,#dddff4)}
+#reading {--stock:linear-gradient(135deg,#d9dbf8,#f4f0ff 55%,#dddff4)}
+.day #reading {--stock:linear-gradient(135deg,#ffd6b9,#fff0d9 55%,#ffdec6)}
+#reading #paper::before {background:var(--stock)}
 .ray {mix-blend-mode:normal;z-index:-1;transform:translateX(-50%);background:linear-gradient(90deg,transparent,#fffceec9,transparent)}
 .byline {max-width:85vw}
 @media (max-width:640px) {
@@ -210,9 +212,8 @@ body:has(#reading:not([hidden])) .orb {opacity:.55}
 #needle svg {width:13px;position:absolute;top:-6px;left:calc(50% - 6.5px);stroke:currentColor;fill:var(--ink)}
 .tracking:not(.near) #needle {display:block}
 #reading.shared #paper {touch-action:auto;min-height:clamp(245px,40svh,380px);grid-template-rows:auto 1fr;--ink:0}
-.shared #message {animation:none;opacity:clamp(0,calc((var(--ink) - .10) * 1.25),1)}
+.shared #message {animation:none}
 .shared #salutation {opacity:clamp(0,calc(var(--ink) * 1.8),1)}
-.shared #signature {opacity:clamp(0,calc((var(--ink) - .55) * 2.25),1)}
 #reading.shared #paper::before {opacity:calc(1 - var(--ink))}
 .shared #paper :is(#salutation,#message,#signature),#reading.shared #paper::before {transition:opacity .12s linear}
 .shared.away #paper :is(#salutation,#message),#reading.shared.away #paper::before {transition:opacity .38s ease-out}
@@ -232,4 +233,56 @@ body:has(#reading:not([hidden])) .orb {opacity:.55}
 @media(max-width:350px) {
   #writer .actions button {padding:0 12px;font-size:14px}
   #seal svg {display:none}
+}
+
+/* Grazing light stays on the stationery. The exposure and the reflection
+   are independent: sweeping the glass never makes a sealed word readable. */
+#paper {
+  --beam-color:255 255 252;
+  --dx:0;--dy:0;--intensity:0;--ink:0;
+  box-shadow:inset 0 1px 0 #fff9,inset 0 -1px 0 #6e52602b,0 4px 5px #44294a19,0 20px 46px #33194729;
+  transition:box-shadow .24s ease-out;
+}
+.day #paper {--beam-color:255 244 189}
+#paper[data-lit] {
+  box-shadow:inset 0 1px 0 #fff9,inset 0 -1px 0 #6e52602b,0 4px 5px #44294a19,
+    calc(-14px * var(--dx)) calc(20px - 10px * var(--dy)) 40px #33194738;
+}
+.reflection,.paper-ridge {position:absolute;pointer-events:none;z-index:-1}
+.reflection {
+  inset:-25%;opacity:0;
+  background:
+    radial-gradient(ellipse 32% 38%,rgb(var(--beam-color) / .86),rgb(var(--beam-color) / .22) 63%,transparent),
+    linear-gradient(113deg,transparent 36%,rgb(var(--beam-color) / .31) 47%,transparent 55%);
+  transform:translate3d(calc(var(--dx) * 43%),calc(var(--dy) * 43%),0);
+  transition:transform .19s ease-out,opacity .28s ease-out;
+}
+[data-lit] .reflection {opacity:calc(var(--intensity) * (1 - var(--ink,0) * .67))}
+.paper-ridge {
+  inset:0;opacity:.72;
+  background:linear-gradient(to bottom,transparent 46%,#73547309 49.8%,#62457420 50%,#fff9 50.35%,transparent 54%);
+}
+.opening .paper-ridge {opacity:0}
+.paper-ridge {transition:opacity .32s ease-out}
+#paper .postage {transition:filter .22s}
+#paper[data-lit] .postage {
+  filter:drop-shadow(calc(-2px * var(--dx)) calc(1.6px - var(--dy) * 1.5px) 1px #4426462e);
+}
+.postage .icon {transition:filter .22s}
+[data-lit] .postage .icon {filter:drop-shadow(0 0 3px #fff)}
+.shared #bodyText {
+  mask-image:linear-gradient(170deg,black 32%,#000c 42%,#0003 58%,#0001 68%);
+  mask-size:100% 320%;
+  mask-position:0 calc((1 - var(--ink)) * 100%);
+  transition:mask-position .17s linear;
+}
+.shared.away #bodyText {transition-duration:.42s}
+.shared #message {opacity:clamp(0,calc((var(--ink) - .03) * 1.72),1)}
+.shared #signature {opacity:clamp(0,calc((var(--ink) - .68) * 3.125),1)}
+#needle {transition:transform .2s ease-out}
+.dial {transition:background .3s ease-out,box-shadow .3s ease-out}
+.dial.near {box-shadow:0 2px 14px #fff6df99}
+@media (prefers-reduced-motion:reduce) {
+  .shared #bodyText {mask-image:none}
+  #paper .reflection {display:none}
 }

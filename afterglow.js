@@ -39,9 +39,12 @@ function show(screen, title) {
 }
 
 function clearReading() {
+  extend?.cancel();
   paper.removeAttribute("aria-hidden");
   reading.classList.remove("shared","away","done","legible");
   paper.style.removeProperty("--ink");
+  reflect(null);
+  $("needle").style.removeProperty("transform");
   for (const id of ["salutation","bodyText","signature"]) $(id).textContent = "";
   $("lightGuide").hidden = true;
   $("message").setAttribute("aria-hidden","true");
@@ -75,6 +78,7 @@ function illuminate(value) {
   $("salutation").style.opacity = Math.min(1,progress/20);
   $("salutation").setAttribute("aria-hidden",String(!progress));
   paper.style.setProperty("--progress", progress + "%");
+  reflect(progress && progress < 100 ? {x:(progress-50)/90,y:-.09,distance:0} : null);
   $("lightControls").querySelector(".knob").style.left =
     "calc(" + progress + "% - " + (42 * progress / 100) + "px)";
   if (progress === 100) {
@@ -91,21 +95,52 @@ function nameLight() {
   $("readTitle").innerHTML = letter.light === "sun" ? "Sun<em>mail</em>" : "Moon<em>mail</em>";
 }
 
+let extend;
 function writeInk(content) {
+  const height = paper.offsetHeight;
   $("salutation").textContent = content.recipient === "you" ? "Hey you," : "Dear " + content.recipient + ",";
   $("bodyText").textContent = content.note;
   $("signature").textContent = "— " + letter.sender;
+  // We don't know the length before the sky check. Ease the blank page
+  // to a longer letter's actual height before the first lines darken.
+  if (height && !reducedMotion.matches && paper.offsetHeight > height) {
+    extend = paper.animate([{height:height+"px"},{height:paper.offsetHeight+"px"}],
+      {duration:420,easing:"cubic-bezier(.36,0,.2,1)"});
+  }
 }
 
+let needleAngle = 0;
 function guide(message, detail, turn = null, near = false) {
   $("dial").classList.toggle("near",near);
   $("dial").classList.toggle("tracking",turn !== null);
-  $("needle").style.transform = "rotate(" + (turn || 0) + "deg)";
+  // Cross north on the short arc rather than spinning the needle around.
+  if (turn !== null) {
+    const current = needleAngle % 360;
+    needleAngle += (turn-current+540) % 360 - 180;
+    $("needle").style.transform = "rotate(" + needleAngle + "deg)";
+  } else needleAngle = 0;
   if ($("instruction").textContent !== message) $("instruction").textContent = message;
   if ($("detail").textContent !== detail) $("detail").textContent = detail;
 }
 
+// Move a broad highlight and its cast shadow together. Only the light
+// moves across the page, so the writing stays still under the reader.
+function reflect(projection) {
+  if (!projection || reducedMotion.matches) {
+    paper.removeAttribute("data-lit");
+    return;
+  }
+  const {x,y,distance} = projection;
+  const clamp = n => Math.max(-1,Math.min(1,n));
+  const strength = Math.max(0, Math.cos(Math.min(distance,90)*Math.PI/180));
+  paper.toggleAttribute("data-lit",true);
+  paper.style.setProperty("--dx",clamp(x*1.65).toFixed(2));
+  paper.style.setProperty("--dy",clamp(y*1.65).toFixed(2));
+  paper.style.setProperty("--intensity",strength.toFixed(2));
+}
+
 function ink(progress) {
+  if (paper.style.getPropertyValue("--ink") === String(progress)) return;
   paper.style.setProperty("--ink",progress);
   reading.classList.toggle("away",progress === 0);
   reading.classList.toggle("legible",progress === 1);
@@ -128,6 +163,7 @@ const view = {
   pause() { showEnvelope(received); },
   aim(message,turn,near,safety) { guide(message,safety,turn,near); },
   writeInk,
+  light: reflect,
   ink
 };
 
@@ -215,7 +251,28 @@ function home() {
 $("envelope").onclick = $("unseal").onclick = openLetter;
 $("about").onclick = () => $("guide").showModal();
 $("home").onclick = home;
-$("again").onclick = $("cancel").onclick = () => showEnvelope(letter);
+$("cancel").onclick = () => showEnvelope(letter);
+$("again").onclick = () => {
+  // Replay takes previews back immediately. A real letter folds shut.
+  if (letter !== received || reducedMotion.matches || scrollY > 24) {
+    showEnvelope(letter);
+    return;
+  }
+  stopTracking?.();
+  stopTracking = null;
+  extend?.cancel();
+  reflect(null);
+  ink(0);
+  const height = paper.offsetHeight;
+  paper.style.height = height + "px";
+  $("bodyText").textContent = $("signature").textContent = $("salutation").textContent = "";
+  reading.hidden = true;
+  arrival.hidden = false;
+  unfoldLetter(() => {
+    paper.style.removeProperty("height");
+    showEnvelope(letter);
+  }, true);
+};
 $("retry").onclick = () => startFinding();
 $("reload").onclick = loadLetter;
 $("leave").onclick = home;

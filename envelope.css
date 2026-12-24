@@ -9,12 +9,27 @@
   filter:drop-shadow(0 4px 3px #44294a19) drop-shadow(0 16px 21px #33194729);
 }
 .paper-lift #paper {box-shadow:none;pointer-events:none}
-.crease {
-  position:absolute;inset:calc(var(--crease) - 6px) 0 0;
-  background:linear-gradient(to bottom,transparent,#ffffff70 5px,#44365344 7px,#40344824 36px,transparent);
+.fold-leaf {
+  position:absolute;top:var(--panel);left:0;width:100%;height:var(--panel);
+  transform-style:preserve-3d;transform-origin:center top;pointer-events:none;
 }
+.fold-face {
+  position:absolute;inset:-.4px 0 0;backface-visibility:hidden;
+  background:linear-gradient(to bottom,#4e345728,transparent 11%,transparent 93%,#fff5),
+    var(--stock) 0 var(--offset) / 100% var(--sheet-height);
+}
+.fold-leaf:not(:has(.fold-leaf)) > .fold-face {border-radius:0 0 3px 3px}
+.fold-leaf .fold-leaf .fold-face {background-image:linear-gradient(to bottom,#fff9,transparent 10%),var(--stock)}
+.fold-leaf .fold-leaf {backface-visibility:hidden}
+.paper-lift {perspective:1600px;perspective-origin:50% var(--panel,50%)}
+.paper-lift #paper {position:relative;z-index:1}
 .opening :is(#readTitle,#lightControls,#lightGuide) {opacity:0}
 #envelope:active {transform:none}
+#envelope:active #stationery {
+  transform:rotate(-3deg) scale(.978);
+  filter:drop-shadow(0 3px 4px #3a22373b) drop-shadow(0 8px 8px #4625442d);
+  transition-duration:.11s;
+}
 
 .unfold {
   --closed:url(assets/moon.webp);

@@ -23,7 +23,9 @@ export function screenDirection(event) {
   const up = Math.cos(b)*Math.cos(g);
   return {
     azimuth: wrap(Math.atan2(east, north) / radians),
-    altitude: Math.asin(up) / radians
+    altitude: Math.asin(up) / radians,
+    // Rotation about the screen normal, relative to a level top edge.
+    roll: Math.atan2(-Math.cos(b)*Math.sin(g),Math.sin(b)) / radians
   };
 }
 
@@ -31,4 +33,19 @@ export function separation(a, b) {
   const x = a.altitude * radians, y = b.altitude * radians;
   const dot = Math.sin(x)*Math.sin(y) + Math.cos(x)*Math.cos(y)*Math.cos((a.azimuth-b.azimuth)*radians);
   return Math.acos(Math.max(-1, Math.min(1, dot))) / radians;
+}
+
+// Project the light onto the glass, including roll. A light nearly overhead
+// should stay centered even if the compass heading swings across north.
+export function lightOnScreen(direction, target, rotation = 0) {
+  const horizontal = wrap(target.azimuth - direction.azimuth + 180) - 180;
+  const alt = direction.altitude * radians, sky = target.altitude * radians;
+  const dx = -Math.cos(sky)*Math.sin(horizontal*radians);
+  const dy = Math.sin(alt)*Math.cos(sky)*Math.cos(horizontal*radians) - Math.cos(alt)*Math.sin(sky);
+  const angle = ((direction.roll || 0) - rotation) * radians;
+  return {
+    x: dx*Math.cos(angle) - dy*Math.sin(angle),
+    y: dx*Math.sin(angle) + dy*Math.cos(angle),
+    distance: separation(direction, target)
+  };
 }

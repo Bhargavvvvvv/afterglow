@@ -1,4 +1,4 @@
-import { screenDirection, separation, tolerance, wrap } from "./direction.js";
+import { screenDirection, separation, tolerance, wrap, lightOnScreen } from "./direction.js";
 
 export async function api(action, data = {}) {
   const response = await fetch("/api/letters", {
@@ -43,7 +43,8 @@ export function guidance(direction, target) {
     return {text: "Hold the phone upright first", turn:0};
   }
   if (Math.abs(turn)*Math.cos(target.altitude*Math.PI/180) > Math.max(10, Math.abs(tilt))) {
-    return {text: "Turn " + (turn > 0 ? "right " : "left ") + Math.round(Math.abs(turn)) + "°", turn};
+    const degrees = Math.round(Math.abs(turn)/5)*5;
+    return {text: "Turn " + (turn > 0 ? "right " : "left ") + degrees + "°", turn};
   }
   return {text: tilt > 0 ? "Tilt the screen up" : "Hold the phone more upright", turn};
 }
@@ -63,7 +64,8 @@ export function inkLevel(elapsed) {
 
 export function findLight(token, light, view, settled) {
   let location, target, direction, tick, refresh, validUntil = 0;
-  let lastReading = 0, heldSince = 0, inkSince = 0;
+  let lastReading = 0, heldSince = 0, inkSince = 0, slippedAt = 0;
+  let previousHint = "", hintAt = 0;
   let opened = false, opening = false, stopped = false;
   const safety = light === "sun" ? "Keep your back to the sun. Never look directly at it." : "Keep the screen facing you. Turn with your phone to catch the moonlight.";
 
@@ -129,7 +131,8 @@ export function findLight(token, light, view, settled) {
     opening = true;
     const start = performance.now();
     try {
-      const result = await api("open", {token, ...location, direction});
+      const {azimuth, altitude} = direction;
+      const result = await api("open", {token, ...location, direction:{azimuth,altitude}});
       if (stopped) return;
       if (result.wait === "aim") {
         target = result.target;
@@ -146,13 +149,31 @@ export function findLight(token, light, view, settled) {
     if (stopped || !target) return;
     const now = performance.now();
     if (now - lastReading > 8000) return fail("compass");
-    if (!facing()) {
-      heldSince = inkSince = 0;
+    const projection = direction && now < validUntil
+      ? lightOnScreen(direction,target,window.screen.orientation?.angle ?? window.orientation ?? 0)
+      : null;
+    view.light(projection);
+    if (!projection || projection.distance > tolerance) {
+      // Let a tiny hand tremor darken the light rather than restarting
+      // four seconds of reading. Never request a letter outside the cone.
+      if (opened && projection && projection.distance < tolerance + 3) {
+        slippedAt ||= now;
+        if (now - slippedAt < 160) return;
+      }
+      heldSince = inkSince = slippedAt = 0;
       if (opened) view.ink(0);
       const aim = direction ? guidance(direction,target) : {text:"Waiting for your compass…",turn:0};
-      view.aim(now >= validUntil ? "Checking the sky…" : aim.text,aim.turn,false,safety);
+      const hint = now >= validUntil ? "Checking the sky…" : aim.text;
+      if (!previousHint || now - hintAt >= 240) {
+        previousHint = hint;
+        hintAt = now;
+      }
+      view.aim(previousHint,aim.turn,false,safety);
       return;
     }
+    if (slippedAt && inkSince) inkSince += now - slippedAt;
+    slippedAt = 0;
+    previousHint = "";
     heldSince ||= now;
     if (!opened) {
       view.aim("Hold it there…",0,true,light === "sun" ? safety : "The ink will appear in a moment.");
@@ -179,7 +200,7 @@ export function findLight(token, light, view, settled) {
       window.addEventListener("pagehide", hide);
       if (document.hidden) return hide();
       view.aim("Waiting for your compass…",0,false,safety);
-      tick = setInterval(follow,80);
+      tick = setInterval(follow,50);
     } catch (e) { fail(e.message); }
   }
   start();

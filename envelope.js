@@ -8,7 +8,7 @@ function preparePocket(light) {
 }
 preparePocket("moon");
 
-function unfoldLetter(finish) {
+function unfoldLetter(finish, closing = false) {
   const arrival = document.getElementById("arrival");
   const reading = document.getElementById("reading");
   const paper = document.getElementById("paper");
@@ -25,11 +25,19 @@ function unfoldLetter(finish) {
   const lift = document.createElement("div");
   lift.className = "paper-lift";
   const parts = document.getElementById("envelope-parts").content.firstElementChild.cloneNode(true);
-  const duration = 1880;
+  const duration = 2160;
   const smooth = "cubic-bezier(.45,0,.25,1)";
   const settle = "cubic-bezier(.18,.72,.24,1)";
   function play(target, frames, options = {}) {
-    const animation = target.animate(frames, {duration,fill:"both",...options});
+    const timing = {duration, delay:0, fill:"both", ...options};
+    if (closing) {
+      // Mirror every track's position on the common timeline. Shorter
+      // tracks must wait for the sheet to return before the lid shuts.
+      timing.direction = "reverse";
+      timing.delay = (duration - timing.delay - timing.duration) / 1.65;
+      timing.duration /= 1.65;
+    }
+    const animation = target.animate(frames, timing);
     animations.push(animation);
     return animation;
   }
@@ -43,8 +51,6 @@ function unfoldLetter(finish) {
     for (const animation of animations) animation.cancel();
     parts.remove();
     lift.replaceWith(paper);
-    paper.style.removeProperty("--crease");
-    paper.querySelector(".crease")?.remove();
     document.body.classList.remove("opening");
     arrival.style.removeProperty("--arrival-y");
     arrival.inert = reading.inert = header.inert = false;
@@ -75,18 +81,18 @@ function unfoldLetter(finish) {
   const opened = Math.max(height * .63, center);
   const lowered = height * .78;
   const fall = height + h * 1.24;
-  const move = (position, degrees) =>
-    `translateY(${position-center}px) rotate(${degrees}deg)`;
+  const move = (position, degrees, drift = 0) =>
+    `translate(${drift}px,${position-center}px) rotate(${degrees}deg)`;
 
   // All envelope surfaces travel together. The lid changes depth only
   // when edge-on, as the far side of the paper becomes visible.
   const path = [
     {transform:start, offset:0,easing:"ease-out"},
-    {transform:move(center+2,-2)+" scale(.985)", offset:.075,easing:smooth},
-    {transform:move(opened,-1), offset:.42,easing:smooth},
-    {transform:move(lowered,0), offset:.65,easing:"cubic-bezier(.54,.08,.72,.84)"},
-    {transform:move(fall,6), offset:.93},
-    {transform:move(fall,6), offset:1}
+    {transform:move(center+4,-3)+" scale(.978)",offset:.065,easing:smooth},
+    {transform:move(opened,-1),offset:.36,easing:"cubic-bezier(.36,0,.62,.7)"},
+    {transform:move(lowered,1,-h*.025),offset:.575,easing:"cubic-bezier(.34,.14,.64,.65)"},
+    {transform:move(fall,9,-h*.13),offset:.875},
+    {transform:move(fall,9,-h*.13),offset:1}
   ];
   for (const surface of parts.children) play(surface,path);
   const part = selector => parts.querySelector(selector);
@@ -98,11 +104,12 @@ function unfoldLetter(finish) {
     {transform:turn(0),offset:0,easing:"ease-in"},
     {transform:turn(12),offset:.2,easing:"cubic-bezier(.4,0,.8,.65)"},
     {transform:turn(90),offset:.48,easing:settle},
-    {transform:turn(176),offset:1}
+    {transform:turn(178),offset:.84,easing:"ease-out"},
+    {transform:turn(172),offset:1}
   ],{delay:130,duration:730});
   // Switch faces at the same instant in WebKit and Chromium. A clipped
   // back face can otherwise bleed through the wax while the flap is down.
-  const edgeOn = {duration:130 + 730 * .48, easing:"steps(1,end)"};
+  const edgeOn = {delay:130 + 730 * .48 - .5, duration:1};
   play(part(".lid"),[{zIndex:5},{zIndex:0}],edgeOn);
   play(part(".outside"),[{opacity:1},{opacity:0}],edgeOn);
   play(part(".inside"),[{opacity:0},{opacity:1}],edgeOn);
@@ -117,37 +124,73 @@ function unfoldLetter(finish) {
     {transform:"translateY(10px) scaleY(.12)",opacity:0}
   ],{delay:130,duration:385,easing:"ease-in"});
 
-  // Keep the folded sheet inside the pocket until its lower edge clears
-  // the seam. Reveal the remaining length only as the envelope falls away.
+  // The hand draws the top edge slightly to one side as the pocket drops.
+  // Rotate around that edge, so the bottom of the sheet follows the pull.
   const scale = box.width * .865 / end.width;
-  const fold = Math.max(0, end.height - h * .72 / scale);
-  const sheet = (top,angle,zoom) =>
-    `translateY(${top-end.top}px) rotate(${angle}deg) scale(${zoom})`;
+  const pull = (top,angle,zoom,x=0,pitch=0) =>
+    `translate(${x}px,${top-end.top}px) rotate(${angle}deg) scale(${zoom}) perspective(${end.width*3}px) rotateX(${pitch}deg)`;
   const peak = Math.min(height*.30,lowered-h*1.25);
   play(lift,[
-    {transform:sheet(center-.37*h,-2,scale),offset:0,easing:"ease-out"},
-    {transform:sheet(center+2-.37*h,-2,scale*.985),offset:.075,easing:smooth},
-    {transform:sheet(opened-.37*h,-1,scale),offset:.42,easing:smooth},
-    {transform:sheet(peak,1.3,scale),offset:.71,easing:settle},
-    {transform:sheet(end.top,0,1),offset:.96},
-    {transform:sheet(end.top,0,1),offset:1}
+    {transform:pull(center-.37*h,-3,scale),offset:0,easing:"ease-out"},
+    {transform:pull(center+4-.37*h,-3,scale*.978),offset:.065,easing:smooth},
+    {transform:pull(opened-.37*h,-1,scale),offset:.36,easing:"cubic-bezier(.42,0,.32,1)"},
+    {transform:pull(peak,2.4,scale,h*.038,-6),offset:.625,easing:"cubic-bezier(.27,0,.16,1)"},
+    {transform:pull(end.top-4,-.55,1.008,-2,1.5),offset:.87,easing:"ease-out"},
+    {transform:pull(end.top,0,1),offset:1}
   ]);
-  if (fold > 0) {
-    // Paper folded behind the visible note drops into view from its crease.
-    paper.style.setProperty("--crease", end.height-fold+"px");
-    play(paper, [
-      {clipPath:`inset(0 0 ${fold}px round 3px)`},
-      {clipPath:"inset(0 0 0px round 3px)"}
-    ], {delay:duration*.70,duration:duration*.26,easing:"cubic-bezier(.25,.55,.3,1)"});
-    const crease = document.createElement("div");
-    crease.className = "crease";
-    paper.append(crease);
-    play(crease,[{opacity:1},{opacity:0}],{delay:duration*.70,duration:duration*.27});
+  play(lift,[
+    {filter:"drop-shadow(0 3px 4px #25162542)",offset:.34},
+    {filter:"drop-shadow(-5px 16px 13px #32173759)",offset:.65},
+    {filter:"drop-shadow(0 4px 5px #44294a19) drop-shadow(0 20px 46px #33194729)",offset:1}
+  ]);
+
+  // Only the stamped panel is in front at first. The rest of the blank
+  // sheet is folded behind it. Each hinge carries its child along with it.
+  const maxPanel = h * .72 / scale;
+  const panelCount = Math.ceil(end.height / maxPanel);
+  const panel = end.height / panelCount;
+  if (panelCount > 1) {
+    lift.style.setProperty("--panel",panel+"px");
+    lift.style.setProperty("--sheet-height",end.height+"px");
+    // Extremely long previews can extend many screens below the fold.
+    // Only build hinges for panels that can actually enter the viewport.
+    const count = Math.min(panelCount, Math.ceil(height/panel)+1);
+    const topClip = "inset(0 0 "+(end.height-panel)+"px)";
+    play(paper,[{clipPath:topClip},{clipPath:topClip}]);
+    let parent = lift;
+    for (let i=1;i<count;i++) {
+      const leaf = document.createElement("div");
+      leaf.className = "fold-leaf";
+      leaf.setAttribute("aria-hidden","true");
+      leaf.style.setProperty("--offset",-i*panel+"px");
+      parent.append(leaf);
+      const start = 1260 + (i-1)*Math.min(186,310/Math.max(1,count-2));
+      const span = 2120-start;
+      const sign = i%2 ? -1 : 1;
+      const bend = angle => "rotateX(" + sign*angle + "deg)";
+      play(leaf,[
+        {transform:bend(180),offset:0,easing:"cubic-bezier(.35,.03,.35,.92)"},
+        {transform:bend(6),offset:.73,easing:"ease-out"},
+        {transform:bend(-1.6),offset:.88,easing:"ease-in-out"},
+        {transform:bend(0),offset:1}
+      ],{delay:start,duration:span});
+      // Shade the inner fold independently of the adjacent panel.
+      const surface = document.createElement("div");
+      surface.className = "fold-face";
+      leaf.append(surface);
+      play(surface,[
+        {filter:"brightness(.65)",offset:0},
+        {filter:"brightness(.78)",offset:.31},
+        {filter:"brightness(1.025)",offset:.62},
+        {filter:"brightness(1)",offset:1}
+      ],{delay:start,duration:span});
+      parent=leaf;
+    }
   }
   play(document.getElementById("readTitle"),[{opacity:0},{opacity:1}],
-    {delay:1410,duration:400,easing:"ease-out"});
+    {delay:1610,duration:450,easing:"ease-out"});
   play(document.getElementById(reading.classList.contains("shared") ? "lightGuide" : "lightControls"),[{opacity:0},{opacity:1}],
-    {delay:1720,duration:160,easing:"ease-out"});
+    {delay:1900,duration:260,easing:"ease-out"});
 
   window.addEventListener("resize", complete, {once:true});
   window.addEventListener("keydown", skip);
