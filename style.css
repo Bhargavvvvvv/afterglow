@@ -27,12 +27,17 @@ h1:focus{outline:none}
 .sr,input[type=radio] {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .icon {width:1.28em;height:1.28em;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .sky,.sky::before,#stars {position:fixed;inset:0;pointer-events:none}
-.sky {z-index:-1;background:#dfc5de;isolation:isolate}
-.sky::before {content:"";background:url(assets/dusk.webp) center bottom / 100% 100% no-repeat;transition:filter .85s}
+.sky {z-index:-1;background:#dfc5de url(assets/dusk.webp) center bottom / 100% 100% no-repeat;isolation:isolate}
+/* Fade the warm sky over dusk without rotating through other hues. */
+.sky::before {
+  content:"";background:inherit;
+  filter:sepia(.44) saturate(1.6) hue-rotate(-34deg) brightness(1.04);
+  opacity:0;transition:opacity .5s ease-in-out;
+}
+.day .sky::before {opacity:1}
 .orb {position:absolute;top:18%;right:19%;width:clamp(54px,5vw,90px);fill:#fff6e3;filter:drop-shadow(0 0 14px #fff3e7)}
 .orb circle, .day .orb path {display:none}
 .day .orb circle {display:block}
-.day .sky::before {filter:sepia(.44) saturate(1.6) hue-rotate(326deg) brightness(1.04)}
 #stars svg,.spark {position:absolute;color:#fffdeb;filter:drop-shadow(0 0 5px #fff9dd);pointer-events:none}
 #stars svg {height:auto;aspect-ratio:5/6}
 #stars svg:nth-child(3n),.spark {animation:glint 4.8s ease-in-out infinite alternate}
@@ -113,7 +118,7 @@ dialog .primary {margin-top:10px}
 .close {width:44px;position:absolute;top:8px;right:8px}
 @keyframes arrive {from {opacity:0;transform:translateY(15px)}}
 @media (max-aspect-ratio: 1/1){
-  .sky::before {background-size:140% 100%}
+  .sky {background-size:140% 100%}
   #envelope {width:min(78vw,52svh,520px)}
   .orb {right:10%;top:15%}
 }
