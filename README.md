@@ -1,5 +1,6 @@
 <h1 align="center">Afterglow</h1>
 <p align="center"><em>Letters that reveal themselves in sunlight or moonlight.</em></p>
+<p align="center"><a href="https://dearafterglow.pages.dev/">Open a letter</a></p>
 
 <p align="center">
   <img src="docs/moonmail.jpg" width="49%" alt="Mira’s Moonmail envelope with a silver wax seal and a sprig of lavender">
