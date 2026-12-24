@@ -1,11 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { getMoonPosition } from "suncalc";
 import { screenDirection, separation, lightOnScreen } from "../direction.js";
 import { skyAt, nextWindow, aligned } from "../server/sky.js";
-import { inkLevel } from "../delivery.js";
-import { onRequestPost } from "../functions/api/letters.js";
+import { findLight, inkLevel, letterLink, readLink } from "../delivery.js";
+import { onRequest } from "../functions/api/letters.js";
+import { onRequestGet } from "../functions/index.js";
 
 // Keep the API tests on real SQLite with a minimal adapter for D1 statements.
 function mailbox() {
@@ -29,7 +31,7 @@ function mailbox() {
         method:"POST", headers:{"Content-Type":"application/json"},
         body: JSON.stringify({action,...fields})
       });
-      const response = await onRequestPost({request,env:{DB}});
+      const response = await onRequest({request,env:{DB}});
       assert.equal(response.status,status);
       assert.match(response.headers.get("Cache-Control"), /no-store/);
       return response.json();
@@ -41,6 +43,95 @@ const letter = {sender:"Jo",recipient:"Mo",note:"A secret letter.", light:"moon"
 const date = Date.parse("2026-12-24T16:47:00Z");
 const day = {lat:30,lng:-70};
 const night = {lat:30,lng:45};
+
+test("private links use fragments and legacy paths migrate without tracking parameters", () => {
+  const origin = "https://example.test";
+  const token = "0123456789abcdefghij_-";
+  const href = letterLink(origin,token);
+  const url = new URL(href);
+  assert.equal(url.pathname + url.search,"/l");
+  assert.equal(url.hash,"#" + token);
+  for (const path of ["/l#" + token, "/l/?ref=test#" + token, "/l/" + token + "/?ref=test#ignored"]) {
+    assert.deepEqual(readLink(origin + path),{incoming:true,token,href});
+  }
+  for (const path of ["/l", "/l#short", "/l/" + token + "/extra", "/l#" + token + "x"]) {
+    assert.deepEqual(readLink(origin + path),{incoming:true,token:"",href:origin + "/l"});
+  }
+  assert.throws(() => letterLink(origin,"short"));
+  assert.deepEqual(readLink(origin + "/index.html?ref=test#" + token),
+    {incoming:false,token:"",href:origin + "/"});
+});
+
+test("static and dynamic pages apply the same browser protections", async () => {
+  const rules = readFileSync(new URL("../_headers",import.meta.url),"utf8");
+  const [global,personal,legacy] = rules.split(/^\/l(?:\/\*)?$/m);
+  for (const rule of [personal,legacy]) {
+    assert.match(rule,/Cache-Control: private, no-store/);
+    assert.match(rule,/X-Robots-Tag: noindex/);
+  }
+  const page = await onRequestGet({
+    request:new Request("https://example.test/"),
+    next:async () => new Response("Welcome",{headers:{"ETag":"test","Access-Control-Allow-Origin":"*"}})
+  });
+  for (const entry of global.trim().split("\n").slice(1)) {
+    const [key,value] = entry.trim().split(": ");
+    assert.equal(page.headers.get(key),value,key);
+  }
+  assert.match(page.headers.get("Cache-Control"),/no-store/);
+  assert.equal(page.headers.has("ETag"),false);
+  assert.equal(page.headers.has("Access-Control-Allow-Origin"),false);
+  const policy = page.headers.get("Content-Security-Policy");
+  assert.match(policy,/frame-ancestors 'none'/);
+  assert.match(policy,/script-src 'self';/);
+  assert.doesNotMatch(policy,/unsafe-inline|unsafe-eval/);
+  assert.equal(await page.text(),"Welcome");
+});
+
+async function checkInput(body, headers, status) {
+  const request = new Request("https://example.test/api/letters",{
+    method:"POST", headers:{"Content-Type":"application/json",...headers}, body, duplex:"half"
+  });
+  // No database binding here. Rejected requests must not depend on storage.
+  const response = await onRequest({request,env:{}});
+  assert.equal(response.status,status);
+  assert.match(response.headers.get("Cache-Control"),/no-store/);
+  assert.equal(response.headers.get("X-Content-Type-Options"),"nosniff");
+  assert.equal(response.headers.get("Cross-Origin-Resource-Policy"),"same-origin");
+  assert.equal(response.headers.has("Access-Control-Allow-Origin"),false);
+}
+
+test("only same-origin browser JSON requests are accepted", async () => {
+  const request = new Request("https://example.test/api/letters");
+  const denied = await onRequest({request,env:{}});
+  assert.equal(denied.status,405);
+  assert.equal(denied.headers.get("Allow"),"POST");
+  const body = JSON.stringify({action:"welcome",...day});
+  await checkInput(body,{"Origin":"https://example.test","Sec-Fetch-Site":"same-origin",
+    "Content-Type":"application/json; charset=utf-8"},200);
+  await checkInput(body,{"Origin":"https://other.test"},403);
+  await checkInput(body,{"Origin":"null"},403);
+  await checkInput(body,{"Sec-Fetch-Site":"cross-site"},403);
+  await checkInput(body,{"Content-Type":"text/plain"},415);
+  for (const invalid of ["{","[]","null",new Uint8Array([0xff])]) await checkInput(invalid,{},400);
+});
+
+test("request size is bounded in bytes even for a stream without Content-Length", async () => {
+  const body = JSON.stringify({action:"welcome",...day}).padEnd(5000);
+  await checkInput(body,{},200);
+  await checkInput(body.slice(0,-1) + "é",{},413);
+  await checkInput("{}",{"Content-Length":"5001"},413);
+  let cancelled = false;
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(3000));
+      controller.enqueue(new Uint8Array(2001));
+    },
+    cancel() { cancelled = true; }
+  });
+  await checkInput(stream,{},413);
+  assert.equal(cancelled,true);
+});
+
 test("clock, local horizon, and night are independent conditions", () => {
   assert.equal(skyAt("moon",30,-70,date).wait,"day");
   assert.equal(skyAt("sun",30,45,date).wait,"night");
@@ -71,6 +162,7 @@ for (const light of ["sun","moon"]) test(light + " letter stays sealed until bot
   const data = {...letter,light};
   const {token,expires} = await send("create",data,201);
   assert.equal(token.length,22);
+  assert.equal(readLink(letterLink("https://example.test", token)).token,token);
   assert.notEqual((await send("create",data,201)).token,token);
   assert.equal(expires,date+30*86400000);
   const stored = JSON.stringify(db.prepare("SELECT * FROM letters").all());
@@ -153,6 +245,77 @@ test("reject malformed letters and limit bulk creation",async () => {
 
 test("ink develops gradually over four seconds of alignment", () => {
   assert.deepEqual([0,1000,2000,3000,4000,8000].map(inkLevel),[0,.25,.5,.75,1,1]);
+});
+
+test("turning away clears personal text and a fresh hold must be checked again", async t => {
+  t.mock.timers.enable({apis:["Date","setInterval","setTimeout"],now:1000});
+  t.mock.method(performance,"now",() => Date.now());
+  const phone = Object.assign(new EventTarget(),{DeviceOrientationEvent:{},screen:{}});
+  let stop;
+  t.after(() => stop?.());
+  const geo = {getCurrentPosition(done) { done({coords:{latitude:0,longitude:0}}); }};
+  for (const [name,value] of Object.entries({window:phone,document:new EventTarget(),navigator:{geolocation:geo}})) {
+    const original = Object.getOwnPropertyDescriptor(globalThis,name);
+    Object.defineProperty(globalThis,name,{value,configurable:true});
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis,name,original);
+      else delete globalThis[name];
+    });
+  }
+  const actions = [];
+  let release;
+  t.mock.method(globalThis,"fetch",async (url,options) => {
+    assert.equal(url,"/api/letters");
+    assert.equal(options.method,"POST");
+    assert.equal(options.cache,"no-store");
+    assert.equal(options.credentials,"omit");
+    assert.equal(options.redirect,"error");
+    const {action} = JSON.parse(options.body);
+    actions.push(action);
+    if (actions.length === 3) await new Promise(resolve => { release = resolve; });
+    const sky = {target:{azimuth:90,altitude:30},validFor:60000};
+    return Response.json(action === "sky" ? sky : {...sky,note:letter.note});
+  });
+  const turn = alpha => phone.dispatchEvent(Object.assign(new Event("deviceorientationabsolute"),
+    {absolute:true,alpha,beta:60,gamma:0}));
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  const advance = ms => {
+    for (let elapsed=0;elapsed<ms;elapsed+=50) t.mock.timers.tick(50);
+  };
+  let text = "", level = 0;
+  stop = findLight({token:"0123456789abcdefghij_-",light:"moon"},{
+    aim() {}, light() {}, ink(n) { level = n; }, writeInk(data) { text = data.note; },
+    eraseInk() { text = ""; }, problem(message) { assert.fail(message); }
+  },Promise.resolve());
+  await settle();
+  turn(90);
+  advance(500);
+  await settle();
+  assert.equal(text,letter.note);
+  advance(4100);
+  assert.equal(level,1);
+  turn(270);
+  advance(50);
+  assert.equal(level,0);
+  assert.equal(text,letter.note);
+  advance(450);
+  assert.equal(text,"");
+  turn(90);
+  advance(500);
+  await settle();
+  assert.deepEqual(actions,["sky","open","open"]);
+  // A slow response from an earlier hold cannot fill the sheet after a turn.
+  turn(270);
+  advance(50);
+  turn(90);
+  advance(50);
+  release();
+  await settle();
+  assert.equal(text,"");
+  advance(450);
+  await settle();
+  assert.deepEqual(actions,["sky","open","open","open"]);
+  assert.equal(text,letter.note);
 });
 
 test("the light tracks the screen across north, tilt and landscape rotation", () => {

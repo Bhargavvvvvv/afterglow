@@ -105,7 +105,7 @@
 
     <section id="writing" class="scene" hidden aria-labelledby="writeTitle">
       <h1 id="writeTitle" tabindex="-1">Your <em>letter.</em></h1>
-      <form id="writer" method="post">
+      <form id="writer" method="post" autocomplete="off" spellcheck="false">
         <fieldset>
           <legend class="sr">Choose your light</legend>
           <label><input type="radio" name="light" value="sun"><svg class="icon"><use href="#sun"/></svg>Sunmail</label>
@@ -137,7 +137,7 @@
       <h1 id="shareTitle" tabindex="-1">Sealed <em>for you.</em></h1>
       <img id="sentEnvelope" src="/assets/moon.webp" width="1200" height="800" alt="">
       <p id="shareHint"></p>
-      <textarea id="url" aria-label="Letter link" rows="2" readonly></textarea>
+      <textarea id="url" aria-label="Letter link" rows="2" autocomplete="off" spellcheck="false" readonly></textarea>
       <div class="actions">
         <button class="outlined" id="copy"><svg class="icon"><use href="#link"/></svg><span>Copy link</span></button>
         <button class="primary" id="share">Share letter</button>

@@ -1,12 +1,14 @@
-import { api, findLight, hint } from "./delivery.js";
+import { api, findLight, hint, letterLink, readLink } from "./delivery.js";
 
-// Preserve the letter path. No message content goes into the URL.
-if (location.protocol === "https:" || location.protocol === "http:") {
-  const cleanURL = new URL(location.href);
-  cleanURL.pathname = cleanURL.pathname.replace(/\/index\.html$/, "/");
-  cleanURL.search = cleanURL.hash = "";
-  if (cleanURL.href !== location.href) history.replaceState(history.state, "", cleanURL);
-}
+const {incoming,token,href} = readLink(location.href);
+if (href !== location.href) history.replaceState(null,"",href);
+// A second letter opened in this tab can be a same-document navigation.
+window.addEventListener("hashchange", () => {
+  if (incoming && location.href !== href) {
+    reset();
+    location.reload();
+  }
+});
 
 const $ = id => document.getElementById(id);
 const hour = new Date().getHours();
@@ -22,14 +24,13 @@ const reading = $("reading");
 const arrival = $("arrival");
 
 const paper = $("paper");
-const incoming = location.pathname.startsWith("/l/");
-const token = incoming ? location.pathname.slice(3).replace(/\/$/,"") : "";
 let received = null;
 let stopTracking;
 let preview = false;
 let choseLight = false;
 
 function show(screen, title) {
+  if (screen !== $("sharing")) $("url").value = "";
   for (const section of document.querySelectorAll("main > section")) {
     section.hidden = section !== screen;
   }
@@ -39,15 +40,20 @@ function show(screen, title) {
   window.scrollTo(0, 0);
 }
 
+function clearWords() {
+  for (const id of ["salutation","bodyText","signature"]) $(id).textContent = "";
+}
+
 function clearReading() {
   extend?.cancel();
   paper.removeAttribute("aria-hidden");
   reading.classList.remove("away","legible");
   paper.style.removeProperty("--ink");
+  paper.style.removeProperty("min-height");
   $("reply").disabled = true;
   reflect(null);
   $("needle").style.removeProperty("transform");
-  for (const id of ["salutation","bodyText","signature"]) $(id).textContent = "";
+  clearWords();
 }
 
 function reset() {
@@ -71,12 +77,15 @@ function setStationery(light) {
   $("deliveryText").textContent = (preview ? "Preview by " : "Sent by ") + light + "light";
   for (const id of ["lightIcon","skySymbol"]) $(id).setAttribute("href", "#" + light);
   paper.querySelector(".postage use").setAttribute("href","#" + light);
-  $("readTitle").innerHTML = light === "sun" ? "Sun<em>mail</em>" : "Moon<em>mail</em>";
+  const mail = document.createElement("em");
+  mail.textContent = "mail";
+  $("readTitle").replaceChildren(light === "sun" ? "Sun" : "Moon",mail);
 }
 
 let extend;
 function writeInk(content = letter) {
   const height = paper.offsetHeight;
+  paper.style.removeProperty("min-height");
   $("salutation").textContent = content.recipient === "you" ? "Hey you," : "Dear " + content.recipient + ",";
   $("bodyText").textContent = content.note;
   $("signature").textContent = "—\u00a0" + letter.sender;
@@ -147,6 +156,11 @@ const view = {
   },
   pause() { showEnvelope(letter); },
   aim(message,turn,near,safety) { guide(message,safety,turn,near); },
+  eraseInk() {
+    // Keep the blank sheet steady when a long message disappears.
+    paper.style.minHeight = paper.offsetHeight + "px";
+    clearWords();
+  },
   writeInk,
   light: reflect,
   ink
@@ -191,6 +205,7 @@ function unavailable(message,missing) {
 }
 
 async function loadLetter() {
+  if (!token) return unavailable("This link is incomplete. Ask the sender for a new one.",true);
   $("findTitle").textContent = "A letter for you";
   $("loadMessage").textContent = "Finding the envelope…";
   $("reload").hidden = true;
@@ -237,7 +252,7 @@ $("again").onclick = () => {
   ink(0);
   const height = paper.offsetHeight;
   paper.style.height = height + "px";
-  $("bodyText").textContent = $("signature").textContent = $("salutation").textContent = "";
+  clearWords();
   reading.hidden = true;
   arrival.hidden = false;
   unfoldLetter(() => {
@@ -297,9 +312,10 @@ writer.onsubmit = async event => {
   $("seal").querySelector("span").textContent = "Sealing…";
   try {
     const result = await api("create",data);
-    $("url").value = location.origin + "/l/" + result.token;
-    $("shareTitle").innerHTML = "For <em></em>";
-    $("shareTitle").querySelector("em").textContent = data.recipient;
+    $("url").value = letterLink(location.origin,result.token);
+    const recipient = document.createElement("em");
+    recipient.textContent = data.recipient;
+    $("shareTitle").replaceChildren("For ",recipient);
     $("sentEnvelope").src = "/assets/" + data.light + ".webp";
     $("shareHint").textContent = hint(data.light) + " Share this link with someone you trust.";
     $("copied").textContent = "";
@@ -308,6 +324,7 @@ writer.onsubmit = async event => {
     $("share").hidden = !navigator.share;
     $("copy").className = $("share").hidden ? "primary" : "outlined";
     writer.reset();
+    letter = received || welcome;
     choseLight = false;
     preview = false;
     show($("sharing"), "shareTitle");
@@ -368,7 +385,9 @@ else showEnvelope(welcome);
 for (const [x,y,size] of [[11,19,10],[18,33,16],[19.4,31,5],[26,12,6],[33,27,9],[7,44,7],[64,9,10],[72,28,12],[76,15,7],[86,27,12],[87,29,5],[93,43,9],[24,54,10],[20,68,6],[75,62,7],[80,48,17],[77,74,6],[12,57,15],[53,12,6]]) {
   const star = document.createElementNS("http://www.w3.org/2000/svg","svg");
   star.setAttribute("viewBox","0 0 20 24");
-  star.innerHTML = '<use href="#star"/>';
-  star.style.cssText = "left:"+x+"%;top:"+y+"%;width:"+size+"px;animation-delay:-"+(x%5)+"s";
+  const use = document.createElementNS(star.namespaceURI,"use");
+  use.setAttribute("href","#star");
+  star.append(use);
+  Object.assign(star.style,{left:x+"%",top:y+"%",width:size+"px",animationDelay:-(x%5)+"s"});
   $("stars").append(star);
 }

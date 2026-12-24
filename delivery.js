@@ -1,8 +1,32 @@
 import { screenDirection, separation, tolerance, wrap, lightOnScreen } from "./direction.js";
 
+// Keep the bearer key out of the document request. Legacy /l/<key> links
+// still work, but are replaced in history as soon as the page loads.
+const validKey = key => /^[A-Za-z0-9_-]{22}$/.test(key);
+export function letterLink(origin, key) {
+  if (typeof key !== "string" || !validKey(key)) throw new Error("invalid");
+  return new URL("/l#" + key, origin).href;
+}
+
+export function readLink(url) {
+  const clean = new URL(url);
+  clean.search = "";
+  clean.pathname = clean.pathname.replace(/\/index\.html$/, "/");
+  const incoming = clean.pathname === "/l" || clean.pathname.startsWith("/l/");
+  const pathKey = clean.pathname.slice(3).replace(/\/$/, "");
+  const key = pathKey || clean.hash.slice(1);
+  const token = incoming && validKey(key) ? key : "";
+  clean.hash = "";
+  if (incoming) clean.pathname = "/l";
+  return {incoming, token, href:token ? letterLink(clean.origin,token) : clean.href};
+}
+
 export async function api(action, data = {}) {
   const response = await fetch("/api/letters", {
     method: "POST",
+    credentials: "omit",
+    redirect: "error",
+    cache: "no-store",
     headers: {"Content-Type":"application/json"},
     body: JSON.stringify({ ...data, action }),
     signal: AbortSignal.timeout(15000)
@@ -63,7 +87,7 @@ export function inkLevel(elapsed) {
 }
 
 export function findLight({token, light, welcome}, view, settled) {
-  let location, target, direction, tick, refresh, validUntil = 0;
+  let location, target, direction, tick, refresh, erase, validUntil = 0;
   let lastReading = 0, heldSince = 0, inkSince = 0, slippedAt = 0;
   let previousHint = "", hintAt = 0;
   let opened = false, opening = false, stopped = false;
@@ -77,6 +101,7 @@ export function findLight({token, light, welcome}, view, settled) {
   function stop() {
     stopped = true;
     clearTimeout(refresh);
+    clearTimeout(erase);
     clearInterval(tick);
     window.removeEventListener("deviceorientationabsolute", sense);
     window.removeEventListener("deviceorientation", sense);
@@ -143,7 +168,8 @@ export function findLight({token, light, welcome}, view, settled) {
     lastReading = performance.now();
   }
   function facing() {
-    return direction && performance.now() < validUntil && separation(direction,target) <= tolerance;
+    const now = performance.now();
+    return direction && now - lastReading <= 8000 && now < validUntil && separation(direction,target) <= tolerance;
   }
   async function open() {
     if (!token) {
@@ -154,6 +180,7 @@ export function findLight({token, light, welcome}, view, settled) {
     }
     opening = true;
     const start = performance.now();
+    const hold = heldSince;
     try {
       const {azimuth, altitude} = direction;
       const result = await api("open", {token, ...location, direction:{azimuth,altitude}});
@@ -163,7 +190,8 @@ export function findLight({token, light, welcome}, view, settled) {
         heldSince = 0;
         return;
       }
-      if (!update(result,start) || !facing() || !heldSince) return;
+      if (!update(result,start) || !facing() || heldSince !== hold) return;
+      clearTimeout(erase);
       opened = true;
       view.writeInk(result);
     } catch (e) { fail(e.message); }
@@ -185,7 +213,15 @@ export function findLight({token, light, welcome}, view, settled) {
         if (now - slippedAt < 160) return;
       }
       heldSince = inkSince = slippedAt = 0;
-      if (opened) view.ink(0);
+      if (opened) {
+        view.ink(0);
+        if (token) {
+          // Finish the paper's .42s fade, then discard the personal text.
+          // It takes a fresh server check to populate the page again.
+          opened = false;
+          erase = setTimeout(view.eraseInk,430);
+        }
+      }
       const aim = direction ? guidance(direction,target) : {text:"Waiting for your compass…",turn:0};
       const hint = now >= validUntil ? "Checking the sky…" : aim.text;
       if (!previousHint || now - hintAt >= 240) {

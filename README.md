@@ -30,8 +30,10 @@ Open [localhost:8788](http://localhost:8788/). Wrangler uses local D1 storage. F
 
 ## How it works
 
-The Pages Function uses server time and [SunCalc](https://github.com/mourner/suncalc) to check the sky against rounded coordinates. It releases the message within 15° of alignment. Location and direction stay out of the database.
+The Pages Function uses server time and [SunCalc](https://github.com/mourner/suncalc) to check the sky against rounded coordinates. It releases the message within 15° of alignment. Turning away clears personal text after the fade. Turning back triggers a fresh check. Location and direction stay out of the database.
 
-D1 stores encrypted letters. The random key travels in the link, which also reveals the sender’s name when opened. Expired links stop working immediately. New writes clean up expired records. Sensor readings can be simulated, so treat the link as private.
+D1 stores encrypted letters. **Anyone with the full link can try to read the letter.** The sender’s name appears on the envelope. Location and phone readings can be simulated, so use a private channel to send the link.
+
+New links carry the key after `#`, keeping it out of the initial page request. The app sends it to the API in a POST body. The server handles the plaintext, so this is not end-to-end encryption. Older links still work and include the key in their first request. Expired links stop working immediately. New writes clean up expired records.
 
 Pushes to `main` run tests and deploy to Cloudflare Pages through [GitHub Actions](.github/workflows/deploy.yml).

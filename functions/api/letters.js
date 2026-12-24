@@ -4,11 +4,49 @@ const utf8 = new TextEncoder();
 const digest = async text => new Uint8Array(await crypto.subtle.digest("SHA-256", utf8.encode(text)));
 const encode = bytes => btoa(String.fromCharCode(...bytes)).replaceAll("+","-").replaceAll("/","_").replace(/=+$/, "");
 const decode = value => Uint8Array.from(atob(value.replaceAll("-","+").replaceAll("_","/")), c => c.charCodeAt(0));
-const reply = (data, status = 200) => Response.json(data, {
-  status, headers: { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }
+const reply = (data, status = 200, headers = {}) => Response.json(data, {
+  status, headers: {
+    ...headers,
+    "Cache-Control": "private, no-store",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+  }
 });
 const invalid = () => reply({ error: "invalid" }, 400);
 const missing = () => reply({ error: "missing" }, 404);
+const MAX_BYTES = 5000;
+const tooLarge = () => reply({error:"too_large"},413);
+
+// Bound the bytes consumed even when the request has no Content-Length.
+async function readInput(request) {
+  if (Number(request.headers.get("Content-Length")) > MAX_BYTES) return tooLarge();
+  if (!request.body) return invalid();
+  const reader = request.body.getReader();
+  const buffer = new Uint8Array(MAX_BYTES);
+  let length = 0;
+  try {
+    while (true) {
+      const {done,value} = await reader.read();
+      if (done) break;
+      if (value.byteLength > MAX_BYTES - length) {
+        reader.cancel().catch(() => {});
+        return tooLarge();
+      }
+      buffer.set(value,length);
+      length += value.byteLength;
+    }
+    const text = new TextDecoder("utf-8",{fatal:true}).decode(buffer.subarray(0,length));
+    const input = JSON.parse(text);
+    if (!input || typeof input !== "object" || Array.isArray(input)) return invalid();
+    return input;
+  } catch {
+    return invalid();
+  } finally {
+    reader.releaseLock();
+  }
+}
 
 function validLetter({sender, recipient, note, light}) {
   const valid = (value, limit) => typeof value === "string" && value.trim() && value.length <= limit;
@@ -21,8 +59,9 @@ async function canSend(db, ip) {
   const hour = Math.floor(Date.now()/3600000);
   const bucket = encode(await digest(hour + ":" + ip));
   await db.prepare("CREATE TABLE IF NOT EXISTS quotas (bucket TEXT PRIMARY KEY, hour INTEGER, total INTEGER)").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS quota_hour ON quotas(hour)").run();
   const [, quota] = await db.batch([
-    db.prepare("DELETE FROM quotas WHERE hour < ?").bind(hour),
+    db.prepare("DELETE FROM quotas WHERE bucket IN (SELECT bucket FROM quotas WHERE hour < ? LIMIT 100)").bind(hour),
     db.prepare(`INSERT INTO quotas VALUES (?, ?, 1)
       ON CONFLICT(bucket) DO UPDATE SET total=total+1 WHERE total < 30 RETURNING total`).bind(bucket, hour)
   ]);
@@ -34,11 +73,7 @@ async function canSend(db, ip) {
 async function keyFor(token) {
   return crypto.subtle.importKey("raw", decode(token), "AES-GCM", false, ["encrypt","decrypt"]);
 }
-async function create(db, request, input) {
-  if (!validLetter(input)) return invalid();
-  if (!await canSend(db, request.headers.get("CF-Connecting-IP") || "local")) {
-    return reply({error:"limit"}, 429);
-  }
+async function create(db, input) {
   const { sender, recipient, note, light } = input;
   const token = encode(crypto.getRandomValues(new Uint8Array(16)));
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -69,15 +104,15 @@ function currentSky(light, lat, lng, expires = Infinity) {
 }
 
 async function handle(request, db) {
+  if (request.method !== "POST") return reply({error:"method"},405,{Allow:"POST"});
   const origin = request.headers.get("Origin");
-  if (origin && new URL(request.url).origin !== origin) return reply({error:"origin"}, 403);
-  if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json") return invalid();
-  if (Number(request.headers.get("Content-Length")) > 5000) return invalid();
-  const raw = await request.text();
-  if (raw.length > 5000) return invalid();
-  let input;
-  try { input = JSON.parse(raw); } catch { return invalid(); }
-  if (!input || typeof input !== "object") return invalid();
+  const site = request.headers.get("Sec-Fetch-Site");
+  if ((origin !== null && origin !== new URL(request.url).origin) ||
+      (site !== null && site !== "same-origin")) return reply({error:"origin"},403);
+  const type = request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
+  if (type !== "application/json") return reply({error:"media_type"},415);
+  const input = await readInput(request);
+  if (input instanceof Response) return input;
   const {action, token, lat, lng, direction} = input;
   // Neither route can retrieve a personal letter. Drafts keep their chosen light.
   if (action === "welcome") {
@@ -88,18 +123,26 @@ async function handle(request, db) {
     if (!["sun","moon"].includes(input.light) || !validLocation(lat,lng)) return invalid();
     return reply(currentSky(input.light,lat,lng));
   }
+  if (action === "create") {
+    if (!validLetter(input)) return invalid();
+    if (!await canSend(db,request.headers.get("CF-Connecting-IP") || "local")) {
+      return reply({error:"limit"},429);
+    }
+  } else {
+    if (!["envelope", "sky", "open"].includes(action)) return invalid();
+    if (typeof token !== "string" || !/^[\w-]{22}$/.test(token)) return missing();
+    if (action !== "envelope" && !validLocation(lat,lng)) return invalid();
+  }
   await db.prepare("CREATE TABLE IF NOT EXISTS letters (id TEXT PRIMARY KEY, iv TEXT NOT NULL, sealed TEXT NOT NULL, expires INTEGER NOT NULL)").run();
   await db.prepare("CREATE INDEX IF NOT EXISTS expiration ON letters(expires)").run();
-  if (action === "create") return create(db, request, input);
-  if (!["envelope", "sky", "open"].includes(action)) return invalid();
-  if (typeof token !== "string" || !/^[\w-]{22}$/.test(token)) return missing();
+  if (action === "create") return create(db,input);
   const row = await db.prepare("SELECT iv,sealed,expires FROM letters WHERE id=?")
     .bind(encode(await digest(token))).first();
-  if (!row || row.expires <= Date.now()) return missing();
+  if (!row || !Number.isSafeInteger(row.expires) || row.expires <= Date.now()) return missing();
   const bytes = await crypto.subtle.decrypt({name:"AES-GCM", iv:decode(row.iv)},await keyFor(token),decode(row.sealed));
   const {sender,recipient,note,light} = JSON.parse(new TextDecoder().decode(bytes));
+  if (row.expires <= Date.now()) return missing();
   if (action === "envelope") return reply({sender,light});
-  if (!validLocation(lat,lng)) return invalid();
   const sky = currentSky(light,lat,lng,row.expires);
   if (row.expires <= Date.now()) return missing();
   if (sky.wait || action === "sky") return reply(sky);
@@ -107,7 +150,7 @@ async function handle(request, db) {
   return reply({ ...sky, recipient, note });
 }
 
-export async function onRequestPost({request, env}) {
+export async function onRequest({request, env}) {
   try {
     return await handle(request, env.DB);
   } catch {
